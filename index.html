@@ -16,11 +16,12 @@
       min-height: 100vh;
       margin: 0;
       display: grid;
-      place-items: center;
+      place-items: start center;
+      padding: 1rem 0;
     }
 
     main {
-      width: min(100% - 2rem, 38rem);
+      width: min(100% - 2rem, 76rem);
       padding: 2rem;
       box-sizing: border-box;
       border: 1px solid #344957;
@@ -53,16 +54,196 @@
       background: #101923;
       color: inherit;
     }
+
+    button {
+      margin-top: 1rem;
+      padding: 0.65rem 1rem;
+      border: 1px solid #7893a1;
+      border-radius: 0.4rem;
+      background: #294252;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    h2,
+    h3 {
+      margin-bottom: 0.65rem;
+    }
+
+    .save-data {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid #526b79;
+    }
+
+    .read-only-note,
+    .muted {
+      color: #bdcbd3;
+    }
+
+    .data-section {
+      margin-top: 1.5rem;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 0.75rem;
+    }
+
+    .metric {
+      min-width: 0;
+      padding: 0.75rem;
+      border: 1px solid #344957;
+      border-radius: 0.4rem;
+      background: #14212a;
+    }
+
+    .metric dt {
+      color: #bdcbd3;
+      font-size: 0.9rem;
+    }
+
+    .metric dd {
+      margin: 0.35rem 0 0;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .data-table th,
+    .data-table td {
+      padding: 0.55rem 0.65rem;
+      border-bottom: 1px solid #344957;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table th {
+      color: #bdcbd3;
+      font-weight: 600;
+    }
+
+    .flag-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      gap: 0.5rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    .flag-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid #344957;
+      border-radius: 0.4rem;
+      background: #14212a;
+    }
+
+    .flag-state {
+      flex: 0 0 auto;
+      color: #bdcbd3;
+      font-size: 0.9rem;
+    }
+
+    .flag-state.owned {
+      color: #a7e6bd;
+    }
+
+    .character-record {
+      margin-top: 0.65rem;
+      border: 1px solid #344957;
+      border-radius: 0.4rem;
+      background: #14212a;
+    }
+
+    .character-record summary {
+      padding: 0.8rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .character-content {
+      padding: 0 0.8rem 1rem;
+    }
+
+    .ability-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+      gap: 0.35rem 0.75rem;
+      margin-top: 1rem;
+      padding: 0.75rem;
+      border: 1px solid #526b79;
+      border-radius: 0.4rem;
+    }
+
+    .ability-grid label {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      margin: 0;
+      font-weight: 400;
+    }
+
+    .ability-grid input {
+      accent-color: #83c99d;
+    }
+
+    @media (max-width: 40rem) {
+      main {
+        padding: 1.25rem;
+      }
+
+      .data-table th,
+      .data-table td {
+        padding: 0.45rem 0.35rem;
+      }
+    }
   </style>
 </head>
 <body>
   <main>
     <h1>Final Fantasy X Save Editor</h1>
-    <p>Select a Steam/PC FFX save file to repair its checksum and download a copy. The original file is not changed.</p>
+    <p>Select a Steam/PC FFX save file to view its documented data and download a checksum-repaired copy. The original file is not changed.</p>
     <label for="save-file">Save file</label>
     <input id="save-file" name="save-file" type="file">
     <button id="download-save" type="button" disabled>Download repaired save</button>
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
+    <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
+      <h2 id="save-data-heading">Loaded save data</h2>
+      <p class="read-only-note">This view is read-only. Item inventory, equipment, and sphere-grid data are not displayed yet. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <section class="data-section" aria-labelledby="overview-heading">
+        <h3 id="overview-heading">Save overview</h3>
+        <dl id="overview" class="metric-grid"></dl>
+      </section>
+      <section class="data-section" aria-labelledby="affection-heading">
+        <h3 id="affection-heading">Character affection</h3>
+        <div id="affection"></div>
+      </section>
+      <section class="data-section" aria-labelledby="key-items-heading">
+        <h3 id="key-items-heading">Key items</h3>
+        <ul id="key-items" class="flag-list"></ul>
+        <h3>Al Bhed Primers</h3>
+        <ul id="primers" class="flag-list"></ul>
+      </section>
+      <section class="data-section" aria-labelledby="characters-heading">
+        <h3 id="characters-heading">Characters and aeons</h3>
+        <div id="characters"></div>
+      </section>
+    </section>
   </main>
   <script>
     "use strict";
@@ -72,6 +253,64 @@
     const CRC_END = 0x64F8;
     const CHECKSUM_OFFSET_A = 0x1A;
     const CHECKSUM_OFFSET_B = 0x64F4;
+    const CHARACTER_RECORD_SIZE = 0x94;
+    const CHARACTER_NAMES = [
+      "Tidus", "Yuna", "Auron", "Kimahri", "Wakka", "Lulu", "Rikku",
+      "Seymour", "Valefor", "Ifrit", "Ixion", "Shiva", "Bahamut", "Anima",
+      "Yojimbo", "Cindy", "Sandy", "Mindy"
+    ];
+    const AFFECTION_NAMES = ["Tidus", "Yuna", "Auron", "Kimahri", "Wakka", "Lulu", "Rikku"];
+    const CHARACTER_STATS = [
+      ["Strength", 0x5618], ["Defense", 0x5619], ["Magic", 0x561A],
+      ["Magic Defense", 0x561B], ["Agility", 0x561C], ["Luck", 0x561D],
+      ["Evasion", 0x561E], ["Accuracy", 0x561F]
+    ];
+    const ABILITY_NAMES = [
+      "Attack", "Item", "Switch", "Escape", "Weapon", "Armor", "Delay Attack", "Delay Buster",
+      "Sleep Attack", "Silence Attack", "Dark Attack", "Zombie Attack", "Sleep Buster", "Silence Buster", "Dark Buster", "Triple Foul",
+      "Power Break", "Magic Break", "Armor Break", "Mental Break", "Mug", "Quick Hit", "Steal", "Use",
+      "Flee", "Pray", "Cheer", "Aim", "Focus", "Reflex", "Luck", "Jinx",
+      "Lancet", "Defend", "Guard", "Sentinel", "Spare Change", "Threaten", "Provoke", "Entrust",
+      "Copycat", "Doublecast", "Bribe", "Cure", "Cura", "Curaga", "NulFrost", "NulBlaze",
+      "NulShock", "NulTide", "Scan", "Esuna", "Life", "Full-Life", "Haste", "Hastega",
+      "Slow", "Slowga", "Shell", "Protect", "Reflect", "Dispel", "Regen", "Holy",
+      "Auto-Life", "Blizzard", "Fire", "Thunder", "Water", "Fira", "Blizzara", "Thundara",
+      "Watera", "Firaga", "Blizzaga", "Thundaga", "Waterga", "Bio", "Demi", "Death",
+      "Drain", "Osmose", "Flare", "Ultima", "Shield", "Boost", "Dismiss", null,
+      "Pilfer Gil", "Full Break", "Extract Power", "Extract Mana", "Extract Speed", "Extract Ability", "Nab Gil", "Quick Pockets"
+    ];
+    const KEY_ITEMS = [
+      { name: "Cloudy Mirror", flags: [[0x44CC, 2]] },
+      { name: "Celestial Mirror", flags: [[0x44CC, 3], [0x0C78, 0]] },
+      { name: "Withered Bouquet", flags: [[0x44CC, 0], [0x03AC, 0]] },
+      { name: "Flint", flags: [[0x44CC, 1], [0x03AD, 0]] },
+      { name: "Summoner's Soul", flags: [[0x44CF, 6]] },
+      { name: "Aeon's Soul", flags: [[0x44CF, 7]] },
+      { name: "Jecht's Sphere", flags: [[0x44D0, 0]] },
+      { name: "Rusty Sword", flags: [[0x44D0, 1]] },
+      { name: "Tidus Crest", flags: [[0x44D0, 3]] },
+      { name: "Tidus Sigil", flags: [[0x44D0, 4]] },
+      { name: "Yuna Crest", flags: [[0x44D0, 5]] },
+      { name: "Yuna Sigil", flags: [[0x44D0, 6]] },
+      { name: "Auron Crest", flags: [[0x44D0, 7]] },
+      { name: "Auron Sigil", flags: [[0x44D1, 0]] },
+      { name: "Kimahri Crest", flags: [[0x44D1, 2]] },
+      { name: "Kimahri Sigil", flags: [[0x44D1, 3]] },
+      { name: "Wakka Crest", flags: [[0x44D1, 4]] },
+      { name: "Wakka Sigil", flags: [[0x44D1, 5]] },
+      { name: "Lulu Crest", flags: [[0x44D1, 6]] },
+      { name: "Lulu Sigil", flags: [[0x44D1, 7]] },
+      { name: "Rikku Crest", flags: [[0x44D2, 0]] },
+      { name: "Rikku Sigil", flags: [[0x44D2, 1]] },
+      { name: "Blossom Crown", flags: [[0x44D2, 2]] },
+      { name: "Flower Scepter", flags: [[0x44D2, 3]] },
+      { name: "Mark of Conquest", flags: [[0x44D1, 1]] }
+    ];
+    const PRIMER_ROMAN_NUMERALS = [
+      "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII",
+      "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI", "XXII",
+      "XXIII", "XXIV", "XXV", "XXVI"
+    ];
 
     function createCrcTable() {
       const table = new Uint16Array(256);
@@ -120,11 +359,247 @@
     const fileInput = document.getElementById("save-file");
     const downloadButton = document.getElementById("download-save");
     const status = document.getElementById("status");
+    const saveDataSection = document.getElementById("save-data");
 
-    fileInput.addEventListener("change", function () {
+    function createElement(tagName, className, text) {
+      const element = document.createElement(tagName);
+      if (className) {
+        element.className = className;
+      }
+      if (text !== undefined) {
+        element.textContent = text;
+      }
+      return element;
+    }
+
+    function formatNumber(value) {
+      return value.toLocaleString();
+    }
+
+    function formatDuration(totalSeconds) {
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      return String(hours).padStart(2, "0") + ":" +
+        String(minutes).padStart(2, "0") + ":" +
+        String(seconds).padStart(2, "0") +
+        " (" + formatNumber(totalSeconds) + " seconds)";
+    }
+
+    function formatHex(value, width) {
+      return "0x" + value.toString(16).toUpperCase().padStart(width, "0");
+    }
+
+    function addMetric(container, label, value) {
+      const item = createElement("div", "metric");
+      item.appendChild(createElement("dt", "", label));
+      item.appendChild(createElement("dd", "", value));
+      container.appendChild(item);
+    }
+
+    function renderOverview(view) {
+      const overview = document.getElementById("overview");
+      overview.textContent = "";
+      addMetric(overview, "Spawn point", formatNumber(view.getUint8(0x00F8)) + " (" + formatHex(view.getUint8(0x00F8), 2) + ")");
+      addMetric(overview, "Room number", formatNumber(view.getUint16(0x00FA, true)) + " (" + formatHex(view.getUint16(0x00FA, true), 4) + ")");
+      addMetric(overview, "Game time", formatDuration(view.getInt32(0x00FC, true)));
+      addMetric(overview, "Storyline progress", formatNumber(view.getUint16(0x0C2C, true)));
+      const oakaGil = view.getFloat32(0x0C60, true);
+      addMetric(overview, "Gil donated to O'aka", Number.isFinite(oakaGil) ? oakaGil.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(oakaGil));
+      addMetric(overview, "Battles fought", formatNumber(view.getInt32(0x3D54, true)));
+      addMetric(overview, "Gil", formatNumber(view.getInt32(0x3D88, true)));
+      addMetric(overview, "Tidus overdrive count", formatNumber(view.getInt32(0x3DEC, true)));
+      addMetric(overview, "Yojimbo compatibility", formatNumber(view.getUint8(0x3DE4)));
+      addMetric(overview, "Yojimbo compatibility mode", formatNumber(view.getUint8(0x3DE8)));
+    }
+
+    function renderAffection(view) {
+      const container = document.getElementById("affection");
+      container.textContent = "";
+      const table = createElement("table", "data-table");
+      const header = createElement("thead");
+      const headerRow = createElement("tr");
+      headerRow.appendChild(createElement("th", "", "Character"));
+      headerRow.appendChild(createElement("th", "", "Affection"));
+      header.appendChild(headerRow);
+      table.appendChild(header);
+
+      const body = createElement("tbody");
+      AFFECTION_NAMES.forEach(function (name, index) {
+        const row = createElement("tr");
+        row.appendChild(createElement("th", "", name));
+        row.appendChild(createElement("td", "", formatNumber(view.getInt32(0x006C + 4 * index, true))));
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      container.appendChild(table);
+    }
+
+    function flagIsSet(view, offset, bit) {
+      return (view.getUint8(offset) & (1 << bit)) !== 0;
+    }
+
+    function renderFlagList(containerId, entries, view) {
+      const list = document.getElementById(containerId);
+      list.textContent = "";
+      entries.forEach(function (entry) {
+        const isOwned = entry.flags.every(function (flag) {
+          return flagIsSet(view, flag[0], flag[1]);
+        });
+        const row = createElement("li");
+        row.appendChild(createElement("span", "", entry.name));
+        row.appendChild(createElement("span", "flag-state" + (isOwned ? " owned" : ""), isOwned ? "Owned" : "Not owned"));
+        list.appendChild(row);
+      });
+    }
+
+    function renderPrimers(view) {
+      const entries = PRIMER_ROMAN_NUMERALS.map(function (numeral, index) {
+        const primaryBit = index + 4;
+        const pairedBit = index;
+        return {
+          name: "Primer " + numeral,
+          flags: [
+            [0x44CC + Math.floor(primaryBit / 8), primaryBit % 8],
+            [0x3D50 + Math.floor(pairedBit / 8), pairedBit % 8]
+          ]
+        };
+      });
+      renderFlagList("primers", entries, view);
+    }
+
+    function readEncodedName(view, offset) {
+      const bytes = [];
+      for (let index = 0; index < 19; index += 1) {
+        const value = view.getUint8(offset + index);
+        if (value === 0) {
+          break;
+        }
+        bytes.push(formatHex(value, 2));
+      }
+      return bytes.length ? bytes.join(" ") : "Empty";
+    }
+
+    function activationLabel(value) {
+      if (value === 0) {
+        return "Inactivated (0)";
+      }
+      if (value === 16) {
+        return "Disabled (16)";
+      }
+      if (value === 17) {
+        return "Enabled (17)";
+      }
+      return "Unknown (" + value + ")";
+    }
+
+    function countAbilities(view, bitsetOffset) {
+      let count = 0;
+      ABILITY_NAMES.forEach(function (name, bit) {
+        if (name && flagIsSet(view, bitsetOffset + Math.floor(bit / 8), bit % 8)) {
+          count += 1;
+        }
+      });
+      return count;
+    }
+
+    function renderCharacter(view, index) {
+      const recordOffset = CHARACTER_RECORD_SIZE * index;
+      const currentHp = view.getInt32(recordOffset + 0x5628, true);
+      const currentMp = view.getInt32(recordOffset + 0x562C, true);
+      const bitsetOffset = recordOffset + 0x564A;
+      const details = createElement("details", "character-record");
+      const summary = createElement(
+        "summary",
+        "",
+        CHARACTER_NAMES[index] + " - HP " + formatNumber(currentHp) +
+          ", MP " + formatNumber(currentMp) +
+          ", " + countAbilities(view, bitsetOffset) + " mapped abilities"
+      );
+      details.appendChild(summary);
+
+      const content = createElement("div", "character-content");
+      const metrics = createElement("dl", "metric-grid");
+      const nameOffset = 0x638C + 0x14 * index;
+      addMetric(metrics, "Stored name bytes (encoded, hex)", readEncodedName(view, nameOffset));
+      addMetric(metrics, "Base HP", formatNumber(view.getInt32(recordOffset + 0x5610, true)));
+      addMetric(metrics, "Base MP", formatNumber(view.getInt32(recordOffset + 0x5614, true)));
+      CHARACTER_STATS.forEach(function (stat) {
+        addMetric(metrics, stat[0], formatNumber(view.getUint8(recordOffset + stat[1])));
+      });
+      addMetric(metrics, "Ability points", formatNumber(view.getInt32(recordOffset + 0x5624, true)));
+      addMetric(metrics, "Current HP", formatNumber(currentHp));
+      addMetric(metrics, "Current MP", formatNumber(currentMp));
+      addMetric(metrics, "Activation state", activationLabel(view.getUint8(recordOffset + 0x5638)));
+      addMetric(metrics, "Poison damage", formatNumber(view.getUint8(recordOffset + 0x5643)) + "%");
+      addMetric(metrics, "Overdrive mode (raw)", formatNumber(view.getUint8(recordOffset + 0x5644)));
+      addMetric(metrics, "Overdrive gauge", formatNumber(view.getUint8(recordOffset + 0x5645)));
+      addMetric(metrics, "Sphere level", formatNumber(view.getUint8(recordOffset + 0x5647)));
+      addMetric(metrics, "Enemies defeated", formatNumber(view.getInt32(recordOffset + 0x5660, true)));
+      content.appendChild(metrics);
+
+      const abilities = createElement("fieldset", "ability-grid");
+      abilities.disabled = true;
+      abilities.appendChild(createElement("legend", "", "Ability flags (set = present)"));
+      ABILITY_NAMES.forEach(function (name, bit) {
+        const label = createElement("label");
+        const checkbox = createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = flagIsSet(view, bitsetOffset + Math.floor(bit / 8), bit % 8);
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(name || "Unlabelled bit 87"));
+        abilities.appendChild(label);
+      });
+      content.appendChild(abilities);
+      details.appendChild(content);
+      return details;
+    }
+
+    function renderSave(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      renderOverview(view);
+      renderAffection(view);
+      renderFlagList("key-items", KEY_ITEMS, view);
+      renderPrimers(view);
+
+      const characters = document.getElementById("characters");
+      characters.textContent = "";
+      CHARACTER_NAMES.forEach(function (_name, index) {
+        characters.appendChild(renderCharacter(view, index));
+      });
+      saveDataSection.hidden = false;
+    }
+
+    fileInput.addEventListener("change", async function () {
       const file = fileInput.files[0];
       downloadButton.disabled = !file;
-      status.textContent = file ? "Selected: " + file.name + ". Choose Download repaired save to continue." : "Choose a save file to begin.";
+      if (!file) {
+        saveDataSection.hidden = true;
+        status.textContent = "Choose a save file to begin.";
+        return;
+      }
+
+      if (file.size !== SAVE_SIZE) {
+        saveDataSection.hidden = true;
+        status.textContent = "Unsupported file size: expected " + SAVE_SIZE + " bytes for a Steam/PC FFX save, but found " + file.size + " bytes.";
+        return;
+      }
+
+      status.textContent = "Loading save data from " + file.name + "...";
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        if (fileInput.files[0] !== file) {
+          return;
+        }
+        renderSave(bytes);
+        status.textContent = "Loaded " + file.name + ". The displayed data is read-only; choose Download repaired save to continue.";
+      } catch (error) {
+        if (fileInput.files[0] !== file) {
+          return;
+        }
+        saveDataSection.hidden = true;
+        status.textContent = "Could not read the save file: " + error.message;
+      }
     });
 
     downloadButton.addEventListener("click", async function () {
