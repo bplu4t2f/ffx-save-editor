@@ -58,9 +58,113 @@
 <body>
   <main>
     <h1>Final Fantasy X Save Editor</h1>
-    <p>Select a save file to get started. Save-file reading and editing are not implemented yet.</p>
+    <p>Select a Steam/PC FFX save file to repair its checksum and download a copy. The original file is not changed.</p>
     <label for="save-file">Save file</label>
     <input id="save-file" name="save-file" type="file">
+    <button id="download-save" type="button" disabled>Download repaired save</button>
+    <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
   </main>
+  <script>
+    "use strict";
+
+    const SAVE_SIZE = 0x64F8;
+    const CRC_START = 0x40;
+    const CRC_END = 0x64F8;
+    const CHECKSUM_OFFSET_A = 0x1A;
+    const CHECKSUM_OFFSET_B = 0x64F4;
+
+    function createCrcTable() {
+      const table = new Uint16Array(256);
+
+      for (let index = 0; index < table.length; index += 1) {
+        let value = index << 8;
+        for (let bit = 0; bit < 8; bit += 1) {
+          value = (value & 0x8000) !== 0 ? (value << 1) ^ 0x1021 : value << 1;
+          value &= 0xFFFF;
+        }
+        table[index] = value;
+      }
+
+      // FFX's CRC table has a known quirk: its final entry is zero.
+      table[255] = 0;
+      return table;
+    }
+
+    const crcTable = createCrcTable();
+
+    function calculateCrc(bytes) {
+      let crc = 0xFFFF;
+
+      for (let offset = CRC_START; offset < CRC_END; offset += 1) {
+        const byte = offset >= CHECKSUM_OFFSET_B && offset < CHECKSUM_OFFSET_B + 2 ? 0 : bytes[offset];
+        const tableIndex = ((crc >>> 8) ^ byte) & 0xFF;
+        crc = ((crc << 8) ^ crcTable[tableIndex]) & 0xFFFF;
+      }
+
+      return crc ^ 0xFFFF;
+    }
+
+    function writeChecksum(bytes, offset, crc) {
+      bytes[offset] = crc & 0xFF;
+      bytes[offset + 1] = crc >>> 8;
+    }
+
+    function createDownloadName(filename) {
+      const extensionIndex = filename.lastIndexOf(".");
+      if (extensionIndex <= 0) {
+        return filename + "-fixed";
+      }
+      return filename.slice(0, extensionIndex) + "-fixed" + filename.slice(extensionIndex);
+    }
+
+    const fileInput = document.getElementById("save-file");
+    const downloadButton = document.getElementById("download-save");
+    const status = document.getElementById("status");
+
+    fileInput.addEventListener("change", function () {
+      const file = fileInput.files[0];
+      downloadButton.disabled = !file;
+      status.textContent = file ? "Selected: " + file.name + ". Choose Download repaired save to continue." : "Choose a save file to begin.";
+    });
+
+    downloadButton.addEventListener("click", async function () {
+      const file = fileInput.files[0];
+      if (!file) {
+        status.textContent = "Choose a save file first.";
+        return;
+      }
+
+      if (file.size !== SAVE_SIZE) {
+        status.textContent = "Unsupported file size: expected " + SAVE_SIZE + " bytes for a Steam/PC FFX save, but found " + file.size + " bytes.";
+        return;
+      }
+
+      downloadButton.disabled = true;
+      status.textContent = "Calculating checksum...";
+
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const crc = calculateCrc(bytes);
+        writeChecksum(bytes, CHECKSUM_OFFSET_A, crc);
+        writeChecksum(bytes, CHECKSUM_OFFSET_B, crc);
+
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = createDownloadName(file.name);
+        link.click();
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+
+        status.textContent = "Downloaded " + link.download + " with checksum 0x" + crc.toString(16).toUpperCase().padStart(4, "0") + ".";
+      } catch (error) {
+        status.textContent = "Could not read or download the save file: " + error.message;
+      } finally {
+        downloadButton.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>
