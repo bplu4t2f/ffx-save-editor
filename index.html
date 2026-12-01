@@ -116,6 +116,48 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .editable-metric dd {
+      display: flex;
+      align-items: baseline;
+      gap: 0.25rem;
+    }
+
+    .editable-metric input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      padding: 0.1rem 0;
+      border: 0;
+      border-bottom: 1px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .editable-metric input[type="number"]:hover {
+      border-bottom-color: #7893a1;
+    }
+
+    .editable-metric input[type="number"]:focus {
+      border-bottom-color: #a7d5e7;
+      outline: 2px solid #a7d5e7;
+      outline-offset: 2px;
+      background: #101923;
+    }
+
+    .editable-metric input[type="number"]::-webkit-inner-spin-button,
+    .editable-metric input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0;
+    }
+
+    .editable-metric input[type="number"]:hover::-webkit-inner-spin-button,
+    .editable-metric input[type="number"]:hover::-webkit-outer-spin-button,
+    .editable-metric input[type="number"]:focus::-webkit-inner-spin-button,
+    .editable-metric input[type="number"]:focus::-webkit-outer-spin-button {
+      opacity: 0.65;
+    }
+
     .data-table {
       width: 100%;
       border-collapse: collapse;
@@ -256,14 +298,14 @@
 <body>
   <main>
     <h1>Final Fantasy X Save Editor</h1>
-    <p>Select a Steam/PC FFX save file to view its documented data and download a checksum-repaired copy. The original file is not changed.</p>
+    <p>Select a Steam/PC FFX save file to view or edit documented data and download a checksum-repaired copy. The original file is not changed.</p>
     <label for="save-file">Save file</label>
     <input id="save-file" name="save-file" type="file">
     <button id="download-save" type="button" disabled>Download repaired save</button>
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
     <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
       <h2 id="save-data-heading">Loaded save data</h2>
-      <p class="read-only-note">Key items and Al Bhed Primers are editable. Item inventory, equipment, and sphere-grid data are not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <p class="read-only-note">Key items, Al Bhed Primers, character numeric values, and abilities are editable. Item inventory, equipment, and sphere-grid data are not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
       <section class="data-section" aria-labelledby="overview-heading">
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
@@ -609,16 +651,56 @@
       return count;
     }
 
+    function addEditableMetric(container, label, view, offset, width, characterName, suffix, onChange) {
+      const metric = createElement("div", "metric editable-metric");
+      metric.appendChild(createElement("dt", "", label));
+      const definition = createElement("dd");
+      const input = createElement("input");
+      const maximum = width === 4 ? 0x7FFFFFFF : 0xFF;
+      const readValue = function () {
+        return width === 4 ? view.getInt32(offset, true) : view.getUint8(offset);
+      };
+
+      input.type = "number";
+      input.min = "0";
+      input.max = String(maximum);
+      input.step = "1";
+      input.value = String(readValue());
+      input.setAttribute("aria-label", label + " for " + characterName);
+      input.addEventListener("change", function () {
+        const value = Number(input.value);
+        if (!workingBytes || !input.value || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
+          input.value = String(readValue());
+          status.textContent = "Invalid value for " + label + "; restored the previous value.";
+          return;
+        }
+
+        if (width === 4) {
+          view.setInt32(offset, value, true);
+        } else {
+          view.setUint8(offset, value);
+        }
+        if (onChange) {
+          onChange();
+        }
+        status.textContent = "Edited " + characterName + " " + label + ". Changes will be included in the downloaded save.";
+      });
+      definition.appendChild(input);
+      if (suffix) {
+        definition.appendChild(document.createTextNode(suffix));
+      }
+      metric.appendChild(definition);
+      container.appendChild(metric);
+    }
+
     function renderCharacter(view, index) {
       const recordOffset = CHARACTER_RECORD_SIZE * index;
-      const currentHp = view.getInt32(recordOffset + 0x5628, true);
-      const currentMp = view.getInt32(recordOffset + 0x562C, true);
       const bitsetOffset = recordOffset + 0x564A;
       const details = createElement("details", "character-record");
       const summary = createElement("summary");
       function updateSummary() {
-        summary.textContent = CHARACTER_NAMES[index] + " - HP " + formatNumber(currentHp) +
-          ", MP " + formatNumber(currentMp) +
+        summary.textContent = CHARACTER_NAMES[index] + " - HP " + formatNumber(view.getInt32(recordOffset + 0x5628, true)) +
+          ", MP " + formatNumber(view.getInt32(recordOffset + 0x562C, true)) +
           ", " + countAbilities(view, bitsetOffset) + " mapped abilities";
       }
       updateSummary();
@@ -628,20 +710,20 @@
       const metrics = createElement("dl", "metric-grid");
       const nameOffset = 0x638C + 0x14 * index;
       addMetric(metrics, "Stored name bytes (encoded, hex)", readEncodedName(view, nameOffset));
-      addMetric(metrics, "Base HP", formatNumber(view.getInt32(recordOffset + 0x5610, true)));
-      addMetric(metrics, "Base MP", formatNumber(view.getInt32(recordOffset + 0x5614, true)));
+      addEditableMetric(metrics, "Base HP", view, recordOffset + 0x5610, 4, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Base MP", view, recordOffset + 0x5614, 4, CHARACTER_NAMES[index]);
       CHARACTER_STATS.forEach(function (stat) {
-        addMetric(metrics, stat[0], formatNumber(view.getUint8(recordOffset + stat[1])));
+        addEditableMetric(metrics, stat[0], view, recordOffset + stat[1], 1, CHARACTER_NAMES[index]);
       });
-      addMetric(metrics, "Ability points", formatNumber(view.getInt32(recordOffset + 0x5624, true)));
-      addMetric(metrics, "Current HP", formatNumber(currentHp));
-      addMetric(metrics, "Current MP", formatNumber(currentMp));
-      addMetric(metrics, "Activation state", activationLabel(view.getUint8(recordOffset + 0x5638)));
-      addMetric(metrics, "Poison damage", formatNumber(view.getUint8(recordOffset + 0x5643)) + "%");
-      addMetric(metrics, "Overdrive mode (raw)", formatNumber(view.getUint8(recordOffset + 0x5644)));
-      addMetric(metrics, "Overdrive gauge", formatNumber(view.getUint8(recordOffset + 0x5645)));
-      addMetric(metrics, "Sphere level", formatNumber(view.getUint8(recordOffset + 0x5647)));
-      addMetric(metrics, "Enemies defeated", formatNumber(view.getInt32(recordOffset + 0x5660, true)));
+      addEditableMetric(metrics, "Ability points", view, recordOffset + 0x5624, 4, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Current HP", view, recordOffset + 0x5628, 4, CHARACTER_NAMES[index], undefined, updateSummary);
+      addEditableMetric(metrics, "Current MP", view, recordOffset + 0x562C, 4, CHARACTER_NAMES[index], undefined, updateSummary);
+      addEditableMetric(metrics, "Activation state", view, recordOffset + 0x5638, 1, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Poison damage", view, recordOffset + 0x5643, 1, CHARACTER_NAMES[index], "%");
+      addEditableMetric(metrics, "Overdrive mode (raw)", view, recordOffset + 0x5644, 1, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Overdrive gauge", view, recordOffset + 0x5645, 1, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Sphere level", view, recordOffset + 0x5647, 1, CHARACTER_NAMES[index]);
+      addEditableMetric(metrics, "Enemies defeated", view, recordOffset + 0x5660, 4, CHARACTER_NAMES[index]);
       content.appendChild(metrics);
 
       const abilities = createElement("fieldset", "ability-grid");
@@ -714,7 +796,7 @@
         loadedFile = file;
         renderSave(bytes);
         downloadButton.disabled = false;
-        status.textContent = "Loaded " + file.name + ". Edit key items or primers, then download to save your changes.";
+        status.textContent = "Loaded " + file.name + ". Edit key items, primers, character values, or abilities, then download to save your changes.";
       } catch (error) {
         if (fileInput.files[0] !== file) {
           return;
