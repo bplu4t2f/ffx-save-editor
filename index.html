@@ -279,8 +279,10 @@
         <ul id="primers" class="flag-list"></ul>
       </section>
       <section class="data-section" aria-labelledby="characters-heading">
-        <h3 id="characters-heading">Characters and aeons</h3>
+        <h3 id="party-characters-heading">Characters</h3>
         <div id="characters"></div>
+        <h3 id="aeons-heading">Aeons</h3>
+        <div id="aeons"></div>
       </section>
     </section>
   </main>
@@ -293,6 +295,7 @@
     const CHECKSUM_OFFSET_A = 0x1A;
     const CHECKSUM_OFFSET_B = 0x64F4;
     const CHARACTER_RECORD_SIZE = 0x94;
+    const AEON_START_INDEX = 8;
     const CHARACTER_NAMES = [
       "Tidus", "Yuna", "Auron", "Kimahri", "Wakka", "Lulu", "Rikku",
       "Seymour", "Valefor", "Ifrit", "Ixion", "Shiva", "Bahamut", "Anima",
@@ -675,9 +678,12 @@
       renderPrimers(view);
 
       const characters = document.getElementById("characters");
+      const aeons = document.getElementById("aeons");
       characters.textContent = "";
+      aeons.textContent = "";
       CHARACTER_NAMES.forEach(function (_name, index) {
-        characters.appendChild(renderCharacter(view, index));
+        const group = index < AEON_START_INDEX ? characters : aeons;
+        group.appendChild(renderCharacter(view, index));
       });
       saveDataSection.hidden = false;
     }
