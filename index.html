@@ -612,13 +612,13 @@
       const currentMp = view.getInt32(recordOffset + 0x562C, true);
       const bitsetOffset = recordOffset + 0x564A;
       const details = createElement("details", "character-record");
-      const summary = createElement(
-        "summary",
-        "",
-        CHARACTER_NAMES[index] + " - HP " + formatNumber(currentHp) +
+      const summary = createElement("summary");
+      function updateSummary() {
+        summary.textContent = CHARACTER_NAMES[index] + " - HP " + formatNumber(currentHp) +
           ", MP " + formatNumber(currentMp) +
-          ", " + countAbilities(view, bitsetOffset) + " mapped abilities"
-      );
+          ", " + countAbilities(view, bitsetOffset) + " mapped abilities";
+      }
+      updateSummary();
       details.appendChild(summary);
 
       const content = createElement("div", "character-content");
@@ -642,13 +642,22 @@
       content.appendChild(metrics);
 
       const abilities = createElement("fieldset", "ability-grid");
-      abilities.disabled = true;
       abilities.appendChild(createElement("legend", "", "Ability flags (set = present)"));
       ABILITY_NAMES.forEach(function (name, bit) {
         const label = createElement("label");
         const checkbox = createElement("input");
         checkbox.type = "checkbox";
         checkbox.checked = flagIsSet(view, bitsetOffset + Math.floor(bit / 8), bit % 8);
+        checkbox.setAttribute("aria-label", name || "Unlabelled ability flag 87");
+        checkbox.addEventListener("change", function () {
+          if (!workingBytes) {
+            return;
+          }
+          setFlag(workingBytes, bitsetOffset + Math.floor(bit / 8), bit % 8, checkbox.checked);
+          updateSummary();
+          status.textContent = "Edited " + CHARACTER_NAMES[index] + " ability " +
+            (name || "bit 87") + ". Changes will be included in the downloaded save.";
+        });
         label.appendChild(checkbox);
         label.appendChild(document.createTextNode(name || "Unlabelled bit 87"));
         abilities.appendChild(label);
