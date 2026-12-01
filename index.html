@@ -151,6 +151,30 @@
       opacity: 0;
     }
 
+    .editable-metric select {
+      width: 100%;
+      min-width: 0;
+      padding: 0.1rem 1.25rem 0.1rem 0;
+      border: 0;
+      border-bottom: 1px solid transparent;
+      border-radius: 0;
+      background-color: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .editable-metric select:hover {
+      border-bottom-color: #7893a1;
+    }
+
+    .editable-metric select:focus {
+      border-bottom-color: #a7d5e7;
+      outline: 2px solid #a7d5e7;
+      outline-offset: 2px;
+      background-color: #101923;
+    }
+
     .editable-metric input[type="number"]:hover::-webkit-inner-spin-button,
     .editable-metric input[type="number"]:hover::-webkit-outer-spin-button,
     .editable-metric input[type="number"]:focus::-webkit-inner-spin-button,
@@ -348,6 +372,31 @@
       ["Strength", 0x5618], ["Defense", 0x5619], ["Magic", 0x561A],
       ["Magic Defense", 0x561B], ["Agility", 0x561C], ["Luck", 0x561D],
       ["Evasion", 0x561E], ["Accuracy", 0x561F]
+    ];
+    const OVERDRIVE_MODES = [
+      { value: 0, label: "Warrior" },
+      { value: 1, label: "Comrade" },
+      { value: 2, label: "Stoic" },
+      { value: 3, label: "Healer" },
+      { value: 4, label: "Tactician" },
+      { value: 5, label: "Victim" },
+      { value: 6, label: "Dancer" },
+      { value: 7, label: "Avenger" },
+      { value: 8, label: "Slayer" },
+      { value: 9, label: "Hero" },
+      { value: 10, label: "Rook" },
+      { value: 11, label: "Victor" },
+      { value: 12, label: "Coward" },
+      { value: 13, label: "Ally" },
+      { value: 14, label: "Sufferer" },
+      { value: 15, label: "Daredevil" },
+      { value: 16, label: "Loner" },
+      { value: 17, label: "Unlabelled (17)" },
+      { value: 18, label: "Unlabelled (18)" },
+      { value: 19, label: "Aeons Only" },
+      { value: 20, label: "Boss" },
+      { value: 21, label: "Unknown [1] (21)" },
+      { value: 22, label: "Unknown : (22)" }
     ];
     const ABILITY_NAMES = [
       "Attack", "Item", "Switch", "Escape", "Weapon", "Armor", "Delay Attack", "Delay Buster",
@@ -693,6 +742,46 @@
       container.appendChild(metric);
     }
 
+    function addOverdriveModeMetric(container, view, offset, characterName) {
+      const metric = createElement("div", "metric editable-metric");
+      metric.appendChild(createElement("dt", "", "Overdrive mode"));
+      const definition = createElement("dd");
+      const select = createElement("select");
+      const storedValue = view.getUint8(offset);
+      const isDocumented = OVERDRIVE_MODES.some(function (mode) {
+        return mode.value === storedValue;
+      });
+
+      if (!isDocumented) {
+        const unknownOption = createElement("option", "", "Undocumented stored value (" + storedValue + ")");
+        unknownOption.value = String(storedValue);
+        unknownOption.disabled = true;
+        select.appendChild(unknownOption);
+      }
+
+      OVERDRIVE_MODES.forEach(function (mode) {
+        const option = createElement("option", "", mode.label);
+        option.value = String(mode.value);
+        select.appendChild(option);
+      });
+      select.value = String(storedValue);
+      select.setAttribute("aria-label", "Overdrive mode for " + characterName);
+      select.addEventListener("change", function () {
+        const value = Number(select.value);
+        if (!workingBytes || !OVERDRIVE_MODES.some(function (mode) { return mode.value === value; })) {
+          select.value = String(view.getUint8(offset));
+          status.textContent = "Could not set the overdrive mode for " + characterName + ".";
+          return;
+        }
+
+        view.setUint8(offset, value);
+        status.textContent = "Edited " + characterName + " overdrive mode. Changes will be included in the downloaded save.";
+      });
+      definition.appendChild(select);
+      metric.appendChild(definition);
+      container.appendChild(metric);
+    }
+
     function renderCharacter(view, index) {
       const recordOffset = CHARACTER_RECORD_SIZE * index;
       const bitsetOffset = recordOffset + 0x564A;
@@ -720,7 +809,7 @@
       addEditableMetric(metrics, "Current MP", view, recordOffset + 0x562C, 4, CHARACTER_NAMES[index], undefined, updateSummary);
       addEditableMetric(metrics, "Activation state", view, recordOffset + 0x5638, 1, CHARACTER_NAMES[index]);
       addEditableMetric(metrics, "Poison damage", view, recordOffset + 0x5643, 1, CHARACTER_NAMES[index], "%");
-      addEditableMetric(metrics, "Overdrive mode (raw)", view, recordOffset + 0x5644, 1, CHARACTER_NAMES[index]);
+      addOverdriveModeMetric(metrics, view, recordOffset + 0x5644, CHARACTER_NAMES[index]);
       addEditableMetric(metrics, "Overdrive gauge", view, recordOffset + 0x5645, 1, CHARACTER_NAMES[index]);
       addEditableMetric(metrics, "Sphere level", view, recordOffset + 0x5647, 1, CHARACTER_NAMES[index]);
       addEditableMetric(metrics, "Enemies defeated", view, recordOffset + 0x5660, 4, CHARACTER_NAMES[index]);
