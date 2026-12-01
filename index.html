@@ -286,6 +286,33 @@
       font-weight: 600;
     }
 
+    .data-disclosure,
+    .equipment-owner {
+      margin-top: 0.65rem;
+      border: 1px solid #344957;
+      border-radius: 0.4rem;
+      background: #14212a;
+    }
+
+    .data-disclosure summary,
+    .equipment-owner summary {
+      padding: 0.8rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .disclosure-content {
+      padding: 0 0.8rem 1rem;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    .equipment-table {
+      min-width: 48rem;
+    }
+
     .character-content {
       padding: 0 0.8rem 1rem;
     }
@@ -335,10 +362,16 @@
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
     <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
       <h2 id="save-data-heading">Loaded save data</h2>
-      <p class="read-only-note">Key items, Al Bhed Primers, character numeric values, and abilities are editable. Item inventory, equipment, and sphere-grid data are not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <p class="read-only-note">Key items, Al Bhed Primers, character numeric values, and abilities are editable. Item inventory and equipment are displayed read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
       <section class="data-section" aria-labelledby="overview-heading">
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
+      </section>
+      <section class="data-section" aria-labelledby="inventory-heading">
+        <h3 id="inventory-heading">Item inventory</h3>
+        <div id="inventory"></div>
+        <h3 id="equipment-heading">Equipment</h3>
+        <div id="equipment"></div>
       </section>
       <section class="data-section" aria-labelledby="affection-heading">
         <h3 id="affection-heading">Character affection</h3>
@@ -409,6 +442,338 @@
       { value: 1, label: "2" },
       { value: 2, label: "3" }
     ];
+    const EQUIPMENT_NAME_TABLE = [
+      ["Caladbolg", "Nirvana", "Masamune", "Spirit Lance", "World Champion", "Onion Knight", "Godhand"],
+      ["Brotherhood", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Taming Sword", "Herding Staff", "Beastmaster", "Taming Spear", "Catcher", "Trapper Mog", "Iron Grip"],
+      ["Crystal Sword", "Arc Arcana", "Conqueror", "Quadforce", "Four-on-One", "Moomba Quartet", "Deus Ex Machina"],
+      ["Excalibur", "Abraxas", "Heaven's Cloud", "Gungnir", "Grand Slam", "Soul of Mog", "Kaiser Knuckles"],
+      ["Ragnarok", "Heavenly Axis", "Muramasa", "Luin", "Blowout", "Space Soul", "Victorix"],
+      ["Balmung", "Judgment", "Alkaid", "Gae Bolg", "Rout", "Space Master", "Unlimited"],
+      ["Save the Queen", "Seraphim Rod", "Peacemaker", "Venus Gospel", "Tie Breaker", "Space King", "Warmonger"],
+      ["Heartbreaker", "Rod of Roses", "Genji Blade", "Highwind", "Winning Streak", "Space Force", "Overload"],
+      ["Lionheart", "Nimbus Rod", "Dragonkiller", "Berserker", "Scoring Spree", "Space Energy", "Override"],
+      ["Durandal", "Wonder Wing", "Painkiller", "Horn of the Ronso", "Triple Score", "Comet Cactuar", "Golden Arm"],
+      ["Ascalon", "Wing Wand", "Divider", "Chariot", "Double Score", "Star Cactuar", "Golden Hand"],
+      ["Ambitious", "Wonder Wand", "The Nameless", "Transmuter", "Rookie Star", "Lord Cactuar", "Ironside"],
+      ["Hrunting", "Laevatein", "Ogrekiller", "Kain's Lance", "Buzzerbeater", "Space Power", "Battle Freak"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Astral Sword", "Astral Rod", "Murasame", "Astral Spear", "Overtime", "Magical Cactuar", "Infinity"],
+      ["Apocalypse", "Chaos Rod", "Riot Blade", "Chaos Lance", "Penalty Master", "Chaotic Cait Sith", "Tempest Claw"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Master Sword", "Power Staff", "Master Ogre", "Giant Spear", "Ace Striker", "Space Warrior", "Spartan"],
+      ["Runemaster", "Shining Staff", "Master Djinn", "Titan Lance", "Ace Wizard", "Space Mage", "Brunhilde"],
+      ["Warlock", "Faerie Staff", "Matoya's Blade", "Eldritch Lance", "Over the Top", "Mana Mog", "Valkyrie"],
+      ["Arc Sword", "Magistral Rod", "Inducer", "Shamanic Spear", "Halftime", "Cactuar Wizard", "Magical Rave"],
+      ["Gilventure", "El Dorado", "Gilmonger", "Prospector", "Free Agent", "Space Bandit", "Stickyfingers"],
+      ["Tri-Steel", "Tri-Rod", "Ichimonji", "Trident", "Tricolor", "Moomba Trio", "Rising Sun"],
+      ["Helter-Skelter", "Wicked Wand", "Corruptor", "Vicious Lance", "Triple Penalty", "Abaddon Cait Sith", "Typhoon Claw"],
+      ["Vendetta", "Nemesis Rod", "Ashura", "Dragoon Lance", "Turnover", "Vengeful Cactuar", "Untouchable"],
+      ["Avenger", "Defender", "Kotetsu", "Rebel Lance", "Rematch", "Raging Cactuar", "Tit-for-Tat"],
+      ["P-Steel", "P-Staff", "P-Blade", "P-Lance", "P-Ball", "P-Mog", "P-Claw"],
+      ["M-Steel", "M-Staff", "M-Blade", "M-Lance", "M-Ball", "M-Mog", "M-Claw"],
+      ["S-Steel", "S-Staff", "S-Blade", "S-Lance", "S-Ball", "S-Mog", "S-Claw"],
+      ["A-Steel", "A-Staff", "A-Blade", "A-Lance", "A-Ball", "A-Mog", "A-Claw"],
+      ["Prism Steel", "Prism Rod", "Prism Blade", "Prism Spear", "Prism Ball", "Prism Cactuar", "Prism Claw"],
+      ["Mirage Sword", "Mirage Rod", "Mirage Blade", "Mirage Lance", "Mirage Ball", "Booster Cactuar", "Mirage Claw"],
+      ["Lifesaver", "Healing Rod", "Lifegiver", "Healer Spear", "Comeback", "Medical Mog", "Survivor"],
+      ["Sonic Steel", "Wind Rod", "Sonic Blade", "Sonic Lance", "Breakaway", "Swift Cactuar", "Vanguard"],
+      ["Vigilante", "Conductor", "Sentry", "Detector", "First Goal", "Cactuar Spy", "Sonar"],
+      ["Dance Macabre", "Punisher", "Assassin Blade", "Thanatos Lance", "Sudden Death", "Wicked Cait Sith", "Executioner"],
+      ["Largamente", "Impasse", "Blockade", "Net Spear", "Timeout", "Chronos Cait Sith", "Clockwork"],
+      ["Gravestone", "Calcite Staff", "Stillblade", "Rock Buster", "Stone Cold", "Stone Cait Sith", "Colossus"],
+      ["Sidewinder", "Bizarre Staff", "Venomous Blade", "Venom Spike", "Violation", "Toxic Cait Sith", "Manticore Claw"],
+      ["Nightmare", "Staff of Thorns", "Dozing Blade", "Hypnos Spear", "Sleeper", "Dreamy Cait Sith", "Lights Out"],
+      ["Mage Masher", "Reticent Staff", "Tacit Blade", "Mage Hunter", "Muffler", "Mute Cait Sith", "Mage Masher"],
+      ["Nightbringer", "Darkness Staff", "Dark Blade", "Darkbringer", "Blackout", "Dark Cait Sith", "Jammer"],
+      ["Knight Sword", "Monk Staff", "Ogre Blade", "Knight Lance", "Power Play", "Power Mog", "Iron Claw"],
+      ["Wizard Sword", "Mage's Staff", "Djinn Blade", "Wizard Lance", "Virtuoso", "Magician Mog", "The Ogre"],
+      ["Double-Edge", "Dual Rod", "Dual Blade", "Twin Lance", "Double Header", "Moomba Duo", "Dual Claw"],
+      ["Razzmatazz", "Ominous Rod", "Chaos Blade", "Calamity Spear", "Double Penalty", "Ominous Cait Sith", "Hurricane Claw"],
+      ["Deathbringer", "Death Wand", "Critical Blade", "Matador Spear", "Rough Play", "Fatal Cait Sith", "Ninja Claw"],
+      ["Stunning Steel", "Entangling Rod", "Stunner", "Web Lance", "Delay of Game", "Late Cait Sith", "Clock Hand"],
+      ["Basilisk Steel", "Break Rod", "Gorgon Gaze", "Break Lance", "T.K.O.", "Fossil Cait Sith", "Break Knuckles"],
+      ["Poison Steel", "Beladonna Wand", "Spider's Kiss", "Snakehead", "Rulebreaker", "Noxious Cait Sith", "Poison Claw"],
+      ["Lullaby Steel", "Lullaby Rod", "Peaceful Slumber", "Dream Lance", "Dream Team", "Sleepy Cait Sith", "Daydreamer"],
+      ["Muted Steel", "Rod of Silence", "Soundless Scream", "Silent Spear", "Noisebreaker", "Quiet Cait Sith", "Tongue Holder"],
+      ["Twilight Steel", "Rod of Darkness", "Blurry Moon", "Dusk Lance", "Blind Pass", "Blinding Cait Sith", "Eye Poker"],
+      ["Hunter's Sword", "Rod of Wisdom", "Hunter's Blade", "Hunter's Spear", "Scout", "Cactuar Scope", "Hawkeye"],
+      ["Flametongue", "Rod of Fire", "Fire Blade", "Heat Lance", "Fire Ball", "Fire Moomba", "Hot Knuckles"],
+      ["Ice Brand", "Rod of Ice", "Frost Blade", "Ice Lance", "Ice Ball", "Ice Moomba", "Ice Claw"],
+      ["Lightning Steel", "Rod of Lightning", "Thunder Blade", "Thunder Spear", "Thunder Ball", "Thunder Moomba", "Shocking Fist"],
+      ["Liquid Steel", "Rod of Water", "Water Blade", "Tidal Spear", "Water Ball", "Water Moomba", "Tidal Knuckles"],
+      ["Variable Steel", "Malleable Staff", "Shiranui", "Shapeshifter", "All-Rounder", "Morphing Mog", "Flexible Arm"],
+      ["Force Saber", "Force Rod", "Basara Blade", "Force Lance", "Ovation", "Moomba Force", "Force Knuckles"],
+      ["Baroque Sword", "Ductile Rod", "Shimmering Blade", "Halberd", "Switch Hitter", "Variable Mog", "Devastator"],
+      ["Sorcery Sword", "Sorcery Rod", "Spiritual Blade", "Magic Lance", "Trickster", "Moomba Mage", "Magic Knuckles"],
+      ["Soldier's Saber", "Full Metal Rod", "Knight Blade", "Full Metal Spear", "Striker", "Moomba Warrior", "Buster Knuckles"],
+      ["Rune Steel", "Rune Rod", "Rune Blade", "Rune Lance", "Rune Ball", "Rune Mog", "Magic Claw"],
+      ["Enchanted Sword", "Enchanted Rod", "Magic Blade", "Enchanted Lance", "Magic Ball", "Magical Mog", "Magic Glove"],
+      ["Fencing Saber", "Rod of Striking", "Warblade", "Striking Spear", "Hyper Ball", "Buster Mog", "Buster Claw"],
+      ["Warrior's Sword", "Rod of Beating", "Nodachi", "Heavy Spear", "Power Ball", "Attack Mog", "Buster Glove"],
+      ["Slasher", "Spiked Rod", "Katana", "Harpoon", "Center Forward", "Stinger Mog", "Barbed Knuckles"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Longsword", "Staff", "Dull Blade", "Spear", "Official Ball", "Moogle", "Claw"],
+      ["Endless Road", "Solomon Ring", "Overlord", "Pride of the Ronso", "Indomitable", "Samantha Soul", "Dreadnought"],
+      ["Genji Shield", "Arcane Ring", "Genji Bracer", "Genji Armlet", "Super Goalie", "Minerva Bangle", "Atlas"],
+      ["Emblem", "Mythical Ring", "Dragon Lord", "Sage's Armlet", "High Spirits", "Mythical Bangle", "Celestial"],
+      ["Crystal Shield", "Sophia Ring", "Glutton", "Crystal Armlet", "Final Four", "Draupnir", "Invincible"],
+      ["Aegis Shield", "Aegis Ring", "Resistant", "Aegis Armlet", "Great Four", "Aegis Bangle", "Armada"],
+      ["Golem Shield", "Sheltering Ring", "Warder", "Adamantite", "The Guardian", "Precious Bangle", "Triumph"],
+      ["Revive Shield", "Saviour Ring", "Immortal", "Orichalcum", "Automatic", "Imperial Bangle", "Intrepid"],
+      ["Rescue Shield", "Healing Ring", "Healer", "Safe Passage", "First Aid", "Auto Bangle", "Goliath"],
+      ["Paladin Shield", "Forbidding Ring", "Undefeated", "Ronso Armlet", "Keeper", "Black Bangle", "Argonaut"],
+      ["Diamond Shield", "Diamond Ring", "Diamond Bracer", "Diamond Armlet", "Diamond Armguard", "Diamond Bangle", "Diamond Targe"],
+      ["Ruby Shield", "Ruby Ring", "Ruby Bracer", "Ruby Armlet", "Ruby Armguard", "Ruby Bangle", "Ruby Targe"],
+      ["Dynasty Shield", "Fortitude Ring", "Battle Bracer", "Enhanced Armlet", "Power Ace", "Queen's Bangle", "Warlord"],
+      ["Magister Shield", "Magical Ring", "Magical Bracer", "Magical Armlet", "Magic Ace", "Magister Bangle", "Dominator"],
+      ["Collector's Shield", "Collector Ring", "Collector Bracer", "Collector Armlet", "Best Play", "Collector Bangle", "Buccaneer"],
+      ["Treasure Shield", "Treasure Ring", "Treasure Bracer", "Treasure Armlet", "Great Play", "Treasure Bangle", "Corsair"],
+      ["Shield of Hope", "Ring of Hope", "Bracer of Hope", "Armlet of Hope", "Benchwarmer", "Bangle of Hope", "Targe of Hope"],
+      ["Assault Shield", "Assault Ring", "Assault Bracer", "Assault Armlet", "Triple Save", "Assault Bangle", "Assault Targe"],
+      ["Phantom Shield", "Phantom Ring", "Phantom Bracer", "Phantom Armlet", "Element Save", "Phantom Bangle", "Phantom Targe"],
+      ["Recovery Shield", "Recovery Ring", "Recovery Bracer", "Recovery Armlet", "Recovery Armguard", "Recovery Bangle", "Recovery Targe"],
+      ["Spiritual Shield", "Spiritual Ring", "Spiritual Bracer", "Spiritual Armlet", "Spiritual Armguard", "Spiritual Bangle", "Spiritual Targe"],
+      ["Phoenix Shield", "Phoenix Ring", "Phoenix Bracer", "Phoenix Armlet", "Miracle Comeback", "Phoenix Bangle", "Phoenix Targe"],
+      ["Curative Shield", "Curative Ring", "Curative Bracer", "Curative Armlet", "Top Shape", "Curative Bangle", "Curative Targe"],
+      ["Rainbow Shield", "Rainbow Ring", "Rainbow Bracer", "Rainbow Armlet", "Miracle Save", "Rainbow Bangle", "Phalanx"],
+      ["Shining Shield", "Shining Ring", "Shining Bracer", "Shining Armlet", "Last-Ditch", "Shining Bangle", "Tercio"],
+      ["Faerie Shield", "Faerie Ring", "Faerie Bracer", "Faerie Armlet", "Triple Guard", "Faerie Bangle", "Talisman"],
+      ["Peaceful Shield", "Peaceful Ring", "Peaceful Bracer", "Peaceful Armlet", "Off-Season", "Peaceful Bangle", "Peaceful Targe"],
+      ["Shaman Shield", "Shaman Ring", "Shaman Bracer", "Shaman Armlet", "Shaman Armguard", "Shaman Bangle", "Shaman Targe"],
+      ["Barrier Shield", "Barrier Ring", "Barrier Bracer", "Barrier Armlet", "Hat Trick", "Barrier Bangle", "Victorious"],
+      ["Star Shield", "Star Ring", "Star Bracer", "Star Armlet", "Pep Talk", "Star Bangle", "Star Targe"],
+      ["Marching Shield", "Marching Ring", "Marching Bracer", "Marching Armlet", "Auto Armguard", "Marching Bangle", "Marching Targe"],
+      ["Moon Shield", "Moon Ring", "Moon Bracer", "Moon Armlet", "Danger Armguard", "Moon Bangle", "Moon Targe"],
+      ["Regen Shield", "Regen Ring", "Regen Bracer", "Regen Armlet", "Second Wind", "Regen Bangle", "Regen Targe"],
+      ["Haste Shield", "Haste Ring", "Haste Bracer", "Haste Armlet", "Fast Break", "Haste Bangle", "Haste Targe"],
+      ["Reflect Shield", "Reflect Ring", "Reflect Bracer", "Reflect Armlet", "Reflect Armguard", "Reflect Bangle", "Reflect Targe"],
+      ["Shell Shield", "Shell Ring", "Shell Bracer", "Shell Armlet", "Shell Armguard", "Shell Bangle", "Shell Targe"],
+      ["Protect Shield", "Protect Ring", "Protect Bracer", "Protect Armlet", "Protect Armguard", "Protect Bangle", "Protect Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Platinum Shield", "Platinum Ring", "Platinum Bracer", "Platinum Armlet", "Platinum Armguard", "Platinum Bangle", "Centurion"],
+      ["Sapphire Shield", "Sapphire Ring", "Sapphire Bracer", "Sapphire Armlet", "Sapphire Armguard", "Sapphire Bangle", "Echelon"],
+      ["Knight's Shield", "Power Ring", "Knight's Bracer", "Knight's Armlet", "Power Armguard", "Power Bangle", "Knight's Targe"],
+      ["Wizard Shield", "Wizard Ring", "Wizard Bracer", "Wizard Armlet", "Energy Armguard", "Wizard Bangle", "Wizard Targe"],
+      ["Elemental Shield", "Elemental Ring", "Elemental Bracer", "Elemental Armlet", "Elemental Armguard", "Elemental Bangle", "Elemental Targe"],
+      ["Defending Shield", "Defending Ring", "Defending Bracer", "Defending Armlet", "Low Risk", "Savior Bangle", "Reliant"],
+      ["Crimson Shield", "Crimson Ring", "Crimson Bracer", "Crimson Armlet", "Crimson Armguard", "Crimson Bangle", "Crimson Targe"],
+      ["Snow Shield", "Snow Ring", "Snow Bracer", "Snow Armlet", "Snow Armguard", "Snow Bangle", "Snow Targe"],
+      ["Ochre Shield", "Ochre Ring", "Ochre Bracer", "Ochre Armlet", "Ochre Armguard", "Ochre Bangle", "Ochre Targe"],
+      ["Cerulean Shield", "Cerulean Ring", "Cerulean Bracer", "Cerulean Armlet", "Cerulean Armguard", "Cerulean Bangle", "Cerulean Targe"],
+      ["Medical Shield", "Medical Ring", "Medical Bracer", "Medical Armlet", "Medical Armguard", "Medical Bangle", "Medical Targe"],
+      ["Lucid Shield", "Lucid Ring", "Lucid Bracer", "Lucid Armlet", "Lucid Armguard", "Lucid Bangle", "Lucid Targe"],
+      ["Serene Shield", "Serene Ring", "Serene Bracer", "Serene Armlet", "Serene Armguard", "Serene Bangle", "Dauntless"],
+      ["Light Shield", "Light Ring", "Light Bracer", "Light Armlet", "Light Armguard", "Light Bangle", "Light Targe"],
+      ["Soul Shield", "Soul Ring", "Soul Bracer", "Soul Armlet", "Soul Armguard", "Soul Bangle", "Soul Targe"],
+      ["Blessed Shield", "Blessed Ring", "Blessed Bracer", "Blessed Armlet", "Blessed Armguard", "Blessed Bangle", "Blessed Targe"],
+      ["Soft Shield", "Soft Ring", "Soft Bracer", "Soft Armlet", "Soft Armguard", "Soft Bangle", "Soft Targe"],
+      ["Serum Shield", "Serum Ring", "Serum Bracer", "Serum Armlet", "Serum Armguard", "Serum Bangle", "Serum Targe"],
+      ["Alert Shield", "Alert Ring", "Alert Bracer", "Alert Armlet", "Alert Armguard", "Alert Bangle", "Alert Targe"],
+      ["Echo Shield", "Echo Ring", "Echo Bracer", "Echo Armlet", "Echo Armguard", "Echo Bangle", "Echo Targe"],
+      ["Bright Shield", "Bright Ring", "Bright Bracer", "Bright Armlet", "Bright Armguard", "Bright Bangle", "Bright Targe"],
+      ["Red Shield", "Red Ring", "Red Bracer", "Red Armlet", "Red Armguard", "Red Bangle", "Red Targe"],
+      ["White Shield", "White Ring", "White Bracer", "White Armlet", "White Armguard", "White Bangle", "White Targe"],
+      ["Yellow Shield", "Yellow Ring", "Yellow Bracer", "Yellow Armlet", "Yellow Armguard", "Yellow Bangle", "Yellow Targe"],
+      ["Blue Shield", "Blue Ring", "Blue Bracer", "Blue Armlet", "Blue Armguard", "Blue Bangle", "Blue Targe"],
+      ["NulTide Shield", "NulTide Ring", "NulTide Bracer", "NulTide Armlet", "NulTide Armguard", "NulTide Bangle", "NulTide Targe"],
+      ["NulBlaze Shield", "NulBlaze Ring", "NulBlaze Bracer", "NulBlaze Armlet", "NulBlaze Armguard", "NulBlaze Bangle", "NulBlaze Targe"],
+      ["NulShock Shield", "NulShock Ring", "NulShock Bracer", "NulShock Armlet", "NulShock Armguard", "NulShock Bangle", "NulShock Targe"],
+      ["NulFrost Shield", "NulFrost Ring", "NulFrost Bracer", "NulFrost Armlet", "NulFrost Armguard", "NulFrost Bangle", "NulFrost Targe"],
+      ["Adept's Shield", "Adept's Ring", "Adept's Bracer", "Adept's Armlet", "Adept's Armguard", "Adept's Bangle", "Adept's Targe"],
+      ["Tetra Shield", "Tetra Ring", "Tetra Bracer", "Tetra Armlet", "Tetra Armguard", "Tetra Bangle", "Tetra Targe"],
+      ["Mythril Shield", "Mythril Ring", "Mythril Bracer", "Mythril Armlet", "Mythril Armguard", "Mythril Bangle", "Mythril Targe"],
+      ["Gold Shield", "Gold Ring", "Gold Bracer", "Gold Armlet", "Gold Armguard", "Gold Bangle", "Gold Targe"],
+      ["Emerald Shield", "Emerald Ring", "Emerald Bracer", "Emerald Armlet", "Emerald Armguard", "Emerald Bangle", "Emerald Targe"],
+      ["Soldier's Shield", "Soldier's Ring", "Soldier's Bracer", "Soldier's Armlet", "Soldier's Armguard", "Vita Bangle", "Soldier's Targe"],
+      ["Mage's Shield", "Mage's Ring", "Mage's Bracer", "Mage's Armlet", "Mage's Armguard", "Mage's Bangle", "Mage's Targe"],
+      ["Silver Shield", "Silver Ring", "Silver Bracer", "Silver Armlet", "Silver Armguard", "Silver Bangle", "Silver Targe"],
+      ["Onyx Shield", "Onyx Ring", "Onyx Bracer", "Onyx Armlet", "Onyx Armguard", "Onyx Bangle", "Onyx Targe"],
+      ["Sorcery Shield", "Sorcery Ring", "Sorcery Bracer", "Sorcery Armlet", "Sorcery Armguard", "Sorcery Bangle", "Sorcery Targe"],
+      ["Warrior's Shield", "Tough Ring", "Warrior's Bracer", "Warrior's Armlet", "Warrior's Armguard", "Tough Bangle", "Warrior's Targe"],
+      ["Glorious Shield", "Glorious Ring", "Glorious Bracer", "Glorious Armlet", "Glorious Armguard", "Glorious Bangle", "Glorious Targe"],
+      ["Metal Shield", "Metal Ring", "Metal Bracer", "Metal Armlet", "Metal Armguard", "Metal Bangle", "Metal Targe"],
+      ["Pearl Shield", "Pearl Ring", "Pearl Bracer", "Pearl Armlet", "Pearl Armguard", "Pearl Bangle", "Pearl Targe"],
+      ["Magic Shield", "Magic Ring", "Magic Bracer", "Magic Armlet", "Magic Armguard", "Magic Bangle", "Magic Targe"],
+      ["Seeker's Shield", "Seeker's Ring", "Seeker's Bracer", "Seeker's Armlet", "Seeker's Armguard", "Seeker's Bangle", "Seeker's Targe"],
+      ["Shield", "Wide Ring", "Guardian Bracer", "Guardian Armlet", "Guardian Armguard", "Guardian Bangle", "Guardian Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Sanctuary", "Holy Ring", "Solidity", "Acropolis", "Shutout", "Eternity", "Impervious"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"],
+      ["Buckler", "Ring", "Bracer", "Armlet", "Armguard", "Bangle", "Targe"]
+    ];
+    const ITEM_NAMES = [
+      "Potion", "Hi-Potion", "X-Potion", "Mega-Potion", "Ether", "Turbo Ether",
+      "Phoenix Down", "Mega Phoenix", "Elixir", "Megalixir", "Antidote", "Soft",
+      "Eye Drops", "Echo Screen", "Holy Water", "Remedy", "Power Distiller",
+      "Mana Distiller", "Speed Distiller", "Ability Distiller", "Al Bhed Potion",
+      "Healing Water", "Tetra Elemental", "Antarctic Wind", "Arctic Wind", "Ice Gem",
+      "Bomb Fragment", "Bomb Core", "Fire Gem", "Electro Marble", "Lightning Marble",
+      "Lightning Gem", "Fish Scale", "Dragon Scale", "Water Gem", "Grenade",
+      "Frag Grenade", "Sleeping Grenade", "Dream Powder", "Silence Grenade",
+      "Smoke Bomb", "Shadow Gem", "Shining Gem", "Blessed Gem", "Supreme Gem",
+      "Poison Gem", "Silver Hourglass", "Gold Hourglass", "Candle of Life",
+      "Petrify Grenade", "Farplane Shadow", "Farplane Wind", "Designer Wallet",
+      "Dark Matter", "Chocobo Feather", "Chocobo Wing", "Lunar Curtain",
+      "Light Curtain", "Star Curtain", "Healing Spring", "Mana Spring",
+      "Stamina Spring", "Soul Spring", "Purifying Salt", "Stamina Tablet",
+      "Mana Tablet", "Twin Stars", "Stamina Tonic", "Mana Tonic", "Three Stars",
+      "Power Sphere", "Mana Sphere", "Speed Sphere", "Ability Sphere",
+      "Fortune Sphere", "Attribute Sphere", "Special Sphere", "Skill Sphere",
+      "Wht Magic Sphere", "Blk Magic Sphere", "Master Sphere", "Lv. 1 Key Sphere",
+      "Lv. 2 Key Sphere", "Lv. 3 Key Sphere", "Lv. 4 Key Sphere", "HP Sphere",
+      "MP Sphere", "Strength Sphere", "Defense Sphere", "Magic Sphere",
+      "Magic Def Sphere", "Agility Sphere", "Evasion Sphere", "Accuracy Sphere",
+      "Luck Sphere", "Clear Sphere", "Return Sphere", "Friend Sphere",
+      "Teleport Sphere", "Warp Sphere", "Map", "Rename Card", "Musk",
+      "Hypello Potion", "Shining Thorn", "Pendulum", "Amulet", "Door To Tomorrow",
+      "Wings to Discovery", "Gambler's Spirit", "Underdog's Secret", "Winning Formula"
+    ];
+    const AUTO_ABILITY_NAMES = new Map([
+      ["FF 00", "Empty"],
+      ["7B 80", "Aeon Immunities"],
+      ["07 80", "Alchemy"],
+      ["56 80", "Auto-Haste"],
+      ["09 80", "Auto-Med"],
+      ["0A 80", "Auto-Phoenix"],
+      ["08 80", "Auto-Potion"],
+      ["55 80", "Auto-Protect"],
+      ["58 80", "Auto-Reflect"],
+      ["57 80", "Auto-Regen"],
+      ["54 80", "Auto-Shell"],
+      ["51 80", "Beserk Ward"],
+      ["50 80", "Beserkproof"],
+      ["19 80", "Break Damage Limit"],
+      ["17 80", "Break HP Limit"],
+      ["18 80", "Break MP Limit"],
+      ["7A 80", "Capture"],
+      ["4F 80", "Confuse Ward"],
+      ["4E 80", "Confuseproof"],
+      ["03 80", "Counterattack"],
+      ["53 80", "Curse Ward"],
+      ["52 80", "Curseproof"],
+      ["49 80", "Dark Ward"],
+      ["48 80", "Darkproof"],
+      ["46 80", "Darkstrike"],
+      ["47 80", "Darktouch"],
+      ["31 80", "Death Ward"],
+      ["30 80", "Deathproof"],
+      ["2E 80", "Deathstrike"],
+      ["2F 80", "Deathtouch"],
+      ["6A 80", "Defense +3%"],
+      ["6B 80", "Defense +5%"],
+      ["6C 80", "Defense +10%"],
+      ["6D 80", "Defense +20%"],
+      ["7F 80", "Distill Ability"],
+      ["7D 80", "Distill Mana"],
+      ["7C 80", "Distill Power"],
+      ["7E 80", "Distill Speed"],
+      ["12 80", "Double AP"],
+      ["0E 80", "Double Overdrive"],
+      ["04 80", "Evade & Counter"],
+      ["21 80", "Fire Eater"],
+      ["1F 80", "Fire Ward"],
+      ["20 80", "Fireproof"],
+      ["1E 80", "Firestrike"],
+      ["01 80", "First Strike"],
+      ["1A 80", "Gillionaire"],
+      ["0C 80", "Half MP Cost"],
+      ["72 80", "HP +5%"],
+      ["73 80", "HP +10%"],
+      ["74 80", "HP +20%"],
+      ["75 80", "HP +30%"],
+      ["1B 80", "HP Stroll"],
+      ["25 80", "Ice Eater"],
+      ["23 80", "Ice Ward"],
+      ["24 80", "Iceproof"],
+      ["22 80", "Icestrike"],
+      ["02 80", "Initiative"],
+      ["29 80", "Lightning Eater"],
+      ["27 80", "Lightning Ward"],
+      ["28 80", "Lightningproof"],
+      ["26 80", "Lightningstrike"],
+      ["66 80", "Magic +3%"],
+      ["67 80", "Magic +5%"],
+      ["68 80", "Magic +10%"],
+      ["69 80", "Magic +20%"],
+      ["06 80", "Magic Booster"],
+      ["05 80", "Magic Counter"],
+      ["6E 80", "Magic Def +3%"],
+      ["6F 80", "Magic Def +5%"],
+      ["70 80", "Magic Def +10%"],
+      ["71 80", "Magic Def +20%"],
+      ["16 80", "Master Thief"],
+      ["76 80", "MP +5%"],
+      ["77 80", "MP +10%"],
+      ["78 80", "MP +20%"],
+      ["79 80", "MP +30%"],
+      ["1C 80", "MP Stroll"],
+      ["14 80", "No AP"],
+      ["1D 80", "No Encounters"],
+      ["0D 80", "One MP Cost"],
+      ["11 80", "Overdrive \u2192 AP"],
+      ["15 80", "Pickpocket"],
+      ["0B 80", "Piercing"],
+      ["3D 80", "Poison Ward"],
+      ["3C 80", "Poisonproof"],
+      ["3A 80", "Poisonstrike"],
+      ["3B 80", "Poisontouch"],
+      ["80 80", "Ribbon"],
+      ["00 80", "Sensor"],
+      ["45 80", "Silence Ward"],
+      ["44 80", "Silenceproof"],
+      ["42 80", "Silencestrike"],
+      ["43 80", "Silencetouch"],
+      ["41 80", "Sleep Ward"],
+      ["40 80", "Sleepproof"],
+      ["3E 80", "Sleepstrike"],
+      ["3F 80", "Sleeptouch"],
+      ["4D 80", "Slow Ward"],
+      ["4C 80", "Slowproof"],
+      ["4A 80", "Slowstrike"],
+      ["4B 80", "Slowtouch"],
+      ["5B 80", "SOS Haste"],
+      ["61 80", "SOS NulBlaze"],
+      ["5F 80", "SOS NulFrost"],
+      ["60 80", "SOS NulShock"],
+      ["5E 80", "SOS NulTide"],
+      ["10 80", "SOS Overdrive"],
+      ["5A 80", "SOS Protect"],
+      ["5D 80", "SOS Reflect"],
+      ["5C 80", "SOS Regen"],
+      ["59 80", "SOS Shell"],
+      ["39 80", "Stone Ward"],
+      ["38 80", "Stoneproof"],
+      ["36 80", "Stonestrike"],
+      ["37 80", "Stonetouch"],
+      ["62 80", "Strength +3%"],
+      ["63 80", "Strength +5%"],
+      ["64 80", "Strength +10%"],
+      ["65 80", "Strength +20%"],
+      ["13 80", "Triple AP"],
+      ["0F 80", "Triple Overdrive"],
+      ["2D 80", "Water Eater"],
+      ["2B 80", "Water Ward"],
+      ["2C 80", "Waterproof"],
+      ["2A 80", "Waterstrike"],
+      ["35 80", "Zombie Ward"],
+      ["34 80", "Zombieproof"],
+      ["32 80", "Zombiestrike"],
+      ["33 80", "Zombietouch"],
+      ["00 00", "Nothing"]
+    ]);
     const ABILITY_NAMES = [
       "Attack", "Item", "Switch", "Escape", "Weapon", "Armor", "Delay Attack", "Delay Buster",
       "Sleep Attack", "Silence Attack", "Dark Attack", "Zombie Attack", "Sleep Buster", "Silence Buster", "Dark Buster", "Triple Foul",
@@ -580,6 +945,168 @@
       });
       table.appendChild(body);
       container.appendChild(table);
+    }
+
+    function formatCodePair(view, offset) {
+      return formatHex(view.getUint8(offset), 2).slice(2) + " " +
+        formatHex(view.getUint8(offset + 1), 2).slice(2);
+    }
+
+    function createReadOnlyTable(headers, className) {
+      const table = createElement("table", "data-table" + (className ? " " + className : ""));
+      const header = createElement("thead");
+      const headerRow = createElement("tr");
+      headers.forEach(function (name) {
+        const cell = createElement("th", "", name);
+        cell.scope = "col";
+        headerRow.appendChild(cell);
+      });
+      header.appendChild(headerRow);
+      table.appendChild(header);
+      const body = createElement("tbody");
+      table.appendChild(body);
+      return { table: table, body: body };
+    }
+
+    function appendReadOnlyRow(body, values) {
+      const row = createElement("tr");
+      values.forEach(function (value) {
+        row.appendChild(createElement("td", "", value));
+      });
+      body.appendChild(row);
+    }
+
+    function renderInventory(view) {
+      const container = document.getElementById("inventory");
+      container.textContent = "";
+      const items = [];
+      for (let slot = 0; slot < 112; slot += 1) {
+        const quantity = view.getUint8(0x410C + slot);
+        if (quantity === 0) {
+          continue;
+        }
+
+        const codeOffset = 0x3F0C + slot * 2;
+        const code = formatCodePair(view, codeOffset);
+        const firstByte = view.getUint8(codeOffset);
+        const secondByte = view.getUint8(codeOffset + 1);
+        const name = secondByte === 0x20 && firstByte < ITEM_NAMES.length
+          ? ITEM_NAMES[firstByte]
+          : "Unmapped item code " + code;
+        items.push({ slot: slot + 1, name: name, quantity: quantity, code: code });
+      }
+
+      const disclosure = createElement("details", "data-disclosure");
+      disclosure.appendChild(createElement("summary", "", items.length + " occupied of 112 item slots"));
+      const content = createElement("div", "disclosure-content");
+      const dataTable = createReadOnlyTable(["Slot", "Item", "Quantity", "Code"]);
+      items.forEach(function (item) {
+        appendReadOnlyRow(dataTable.body, [
+          String(item.slot),
+          item.name,
+          formatNumber(item.quantity),
+          item.code
+        ]);
+      });
+      content.appendChild(dataTable.table);
+      disclosure.appendChild(content);
+      container.appendChild(disclosure);
+    }
+
+    function equipmentDisplayName(view, recordOffset, owner, type) {
+      const nameCode = formatCodePair(view, recordOffset);
+      const firstByte = view.getUint8(recordOffset);
+      const secondByte = view.getUint8(recordOffset + 1);
+      if (owner > 6 && owner < CHARACTER_NAMES.length) {
+        const typeName = type === 0 ? "Weapon" : type === 1 ? "Armor" : "Equipment";
+        return CHARACTER_NAMES[owner] + " " + typeName;
+      }
+      if (owner <= 6 && secondByte === 0x50 && firstByte < EQUIPMENT_NAME_TABLE.length) {
+        return EQUIPMENT_NAME_TABLE[firstByte][owner];
+      }
+      if (nameCode === "00 00") {
+        return "Unspecified equipment";
+      }
+      return "Unknown equipment code " + nameCode;
+    }
+
+    function equipmentAbilityNames(view, recordOffset) {
+      const abilities = [];
+      for (let slot = 0; slot < 4; slot += 1) {
+        const offset = recordOffset + 0x0E + 2 * slot;
+        const code = formatCodePair(view, offset);
+        if (code === "FF 00" || code === "00 00") {
+          continue;
+        }
+        abilities.push(AUTO_ABILITY_NAMES.get(code) || "Unknown ability (" + code + ")");
+      }
+      return abilities.length ? abilities.join(", ") : "None";
+    }
+
+    function renderEquipment(view) {
+      const container = document.getElementById("equipment");
+      container.textContent = "";
+      const equipmentByOwner = new Map();
+      for (let record = 0; record < 200; record += 1) {
+        const recordOffset = 0x44DC + 0x16 * record;
+        if ((view.getUint8(recordOffset + 2) & 1) === 0) {
+          continue;
+        }
+
+        const owner = view.getUint8(recordOffset + 4);
+        const type = view.getUint8(recordOffset + 5);
+        const equippedOn = view.getUint8(recordOffset + 6);
+        const typeName = type === 0 ? "Weapon" : type === 1 ? "Armor" : "Unknown (" + type + ")";
+        const equippedBy = equippedOn === 0xFF
+          ? "Not equipped"
+          : equippedOn < CHARACTER_NAMES.length
+            ? CHARACTER_NAMES[equippedOn]
+            : "Unknown character (" + equippedOn + ")";
+        const entry = {
+          record: record + 1,
+          name: equipmentDisplayName(view, recordOffset, owner, type),
+          type: typeName,
+          equippedBy: equippedBy,
+          capacity: view.getUint8(recordOffset + 0x0B),
+          abilities: equipmentAbilityNames(view, recordOffset)
+        };
+        if (!equipmentByOwner.has(owner)) {
+          equipmentByOwner.set(owner, []);
+        }
+        equipmentByOwner.get(owner).push(entry);
+      }
+
+      Array.from(equipmentByOwner.keys()).sort(function (left, right) {
+        return left - right;
+      }).forEach(function (owner) {
+        const entries = equipmentByOwner.get(owner);
+        const ownerName = owner < CHARACTER_NAMES.length
+          ? CHARACTER_NAMES[owner]
+          : "Unknown character (" + owner + ")";
+        const disclosure = createElement("details", "equipment-owner");
+        disclosure.appendChild(createElement("summary", "", ownerName + " (" + entries.length + " records)"));
+        const content = createElement("div", "disclosure-content table-scroll");
+        const dataTable = createReadOnlyTable(
+          ["Record", "Equipment", "Type", "Equipped by", "Ability capacity", "Auto-abilities"],
+          "equipment-table"
+        );
+        entries.forEach(function (entry) {
+          appendReadOnlyRow(dataTable.body, [
+            String(entry.record),
+            entry.name,
+            entry.type,
+            entry.equippedBy,
+            String(entry.capacity),
+            entry.abilities
+          ]);
+        });
+        content.appendChild(dataTable.table);
+        disclosure.appendChild(content);
+        container.appendChild(disclosure);
+      });
+      if (equipmentByOwner.size === 0) {
+        container.appendChild(createElement("p", "muted", "No occupied equipment records."));
+      }
     }
 
     function flagIsSet(view, offset, bit) {
@@ -902,6 +1429,8 @@
     function renderSave(bytes) {
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       renderOverview(view);
+      renderInventory(view);
+      renderEquipment(view);
       renderAffection(view);
       renderFlagList("key-items", KEY_ITEMS, view);
       renderPrimers(view);
@@ -943,7 +1472,7 @@
         loadedFile = file;
         renderSave(bytes);
         downloadButton.disabled = false;
-        status.textContent = "Loaded " + file.name + ". Edit key items, primers, character values, or abilities, then download to save your changes.";
+        status.textContent = "Loaded " + file.name + ". Inventory and equipment are read-only; edit key items, primers, character values, or abilities, then download to save your changes.";
       } catch (error) {
         if (fileInput.files[0] !== file) {
           return;
