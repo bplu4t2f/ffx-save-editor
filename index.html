@@ -314,24 +314,16 @@
       font-weight: 600;
     }
 
-    .data-disclosure,
-    .equipment-owner {
+    .data-disclosure {
       margin-top: 0.65rem;
       border: 1px solid #344957;
       border-radius: 0.4rem;
       background: #14212a;
     }
 
-    .data-disclosure summary,
-    .data-disclosure-heading,
-    .equipment-owner summary {
+    .data-disclosure-heading {
       padding: 0.8rem;
       font-weight: 600;
-    }
-
-    .data-disclosure summary,
-    .equipment-owner summary {
-      cursor: pointer;
     }
 
     .equipment-accordion > summary,
@@ -1229,7 +1221,7 @@
     function renderEquipment(view) {
       const container = document.getElementById("equipment");
       container.textContent = "";
-      const equipmentByOwner = new Map();
+      const entries = [];
       for (let record = 0; record < 200; record += 1) {
         const recordOffset = 0x44DC + 0x16 * record;
         if ((view.getUint8(recordOffset + 2) & 1) === 0) {
@@ -1253,43 +1245,34 @@
           capacity: view.getUint8(recordOffset + 0x0B),
           abilities: equipmentAbilityNames(view, recordOffset)
         };
-        if (!equipmentByOwner.has(owner)) {
-          equipmentByOwner.set(owner, []);
-        }
-        equipmentByOwner.get(owner).push(entry);
+        entries.push(entry);
       }
 
-      Array.from(equipmentByOwner.keys()).sort(function (left, right) {
-        return left - right;
-      }).forEach(function (owner) {
-        const entries = equipmentByOwner.get(owner);
-        const ownerName = owner < CHARACTER_NAMES.length
-          ? CHARACTER_NAMES[owner]
-          : "Unknown character (" + owner + ")";
-        const disclosure = createElement("details", "equipment-owner");
-        disclosure.appendChild(createElement("summary", "", ownerName + " (" + entries.length + " records)"));
-        const content = createElement("div", "disclosure-content table-scroll");
-        const dataTable = createReadOnlyTable(
-          ["Record", "Equipment", "Type", "Equipped by", "Ability capacity", "Auto-abilities"],
-          "equipment-table"
-        );
-        entries.forEach(function (entry) {
-          appendReadOnlyRow(dataTable.body, [
-            String(entry.record),
-            entry.name,
-            entry.type,
-            entry.equippedBy,
-            String(entry.capacity),
-            entry.abilities
-          ]);
-        });
-        content.appendChild(dataTable.table);
-        disclosure.appendChild(content);
-        container.appendChild(disclosure);
-      });
-      if (equipmentByOwner.size === 0) {
+      if (entries.length === 0) {
         container.appendChild(createElement("p", "muted", "No occupied equipment records."));
+        return;
       }
+
+      const dataTable = createReadOnlyTable(
+        ["Record", "Equipment", "Type", "Equipped by", "Ability capacity", "Auto-abilities"],
+        "equipment-table"
+      );
+      entries.forEach(function (entry) {
+        appendReadOnlyRow(dataTable.body, [
+          String(entry.record),
+          entry.name,
+          entry.type,
+          entry.equippedBy,
+          String(entry.capacity),
+          entry.abilities
+        ]);
+      });
+      const disclosure = createElement("div", "data-disclosure");
+      disclosure.appendChild(createElement("div", "data-disclosure-heading", entries.length + " occupied of 200 equipment records"));
+      const content = createElement("div", "disclosure-content table-scroll");
+      content.appendChild(dataTable.table);
+      disclosure.appendChild(content);
+      container.appendChild(disclosure);
     }
 
     function flagIsSet(view, offset, bit) {
