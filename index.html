@@ -206,6 +206,34 @@
       text-align: right;
     }
 
+    .inventory-table {
+      min-width: 42rem;
+    }
+
+    .inventory-table td select {
+      width: 100%;
+      min-width: 12rem;
+      padding: 0.1rem 1.25rem 0.1rem 0;
+      border: 0;
+      border-bottom: 1px solid transparent;
+      border-radius: 0;
+      background-color: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .inventory-table td select:hover {
+      border-bottom-color: #7893a1;
+    }
+
+    .inventory-table td select:focus {
+      border-bottom-color: #a7d5e7;
+      outline: 2px solid #a7d5e7;
+      outline-offset: 2px;
+      background-color: #101923;
+    }
+
     .flag-list {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
@@ -392,7 +420,7 @@
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
     <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
       <h2 id="save-data-heading">Loaded save data</h2>
-      <p class="read-only-note">Key items, Al Bhed Primers, character numeric values, and abilities are editable. Item inventory and equipment are displayed read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <p class="read-only-note">Item inventory and quantities, key items, Al Bhed Primers, character numeric values, and abilities are editable. Equipment is read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
       <section class="data-section" aria-labelledby="overview-heading">
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
@@ -1021,36 +1049,149 @@
     function renderInventory(view) {
       const container = document.getElementById("inventory");
       container.textContent = "";
-      const items = [];
-      for (let slot = 0; slot < 112; slot += 1) {
-        const quantity = view.getUint8(0x410C + slot);
-        if (quantity === 0) {
-          continue;
-        }
+      let occupiedSlots = 0;
+      const disclosure = createElement("div", "data-disclosure");
+      const summary = createElement("div", "data-disclosure-heading");
+      const updateSummary = function () {
+        summary.textContent = occupiedSlots + " occupied of 112 item slots";
+      };
+      const content = createElement("div", "disclosure-content table-scroll");
+      const dataTable = createReadOnlyTable(["Slot", "Item", "Quantity", "Code"], "inventory-table");
+      const updateCodeDisplay = function (cell, offset) {
+        cell.textContent = formatCodePair(view, offset);
+      };
 
+      for (let slot = 0; slot < 112; slot += 1) {
+        const quantityOffset = 0x410C + slot;
         const codeOffset = 0x3F0C + slot * 2;
         const code = formatCodePair(view, codeOffset);
-        const firstByte = view.getUint8(codeOffset);
-        const secondByte = view.getUint8(codeOffset + 1);
-        const name = secondByte === 0x20 && firstByte < ITEM_NAMES.length
-          ? ITEM_NAMES[firstByte]
-          : "Unmapped item code " + code;
-        items.push({ slot: slot + 1, name: name, quantity: quantity, code: code });
+        const quantity = view.getUint8(quantityOffset);
+        const isEmpty = code === "FF 00";
+        const isStandardItem = code.endsWith(" 20") &&
+          Number.parseInt(code.slice(0, 2), 16) < ITEM_NAMES.length;
+        const storedOptionValue = isEmpty || isStandardItem ? code : "stored:" + code;
+        const row = createElement("tr");
+        row.appendChild(createElement("td", "", String(slot + 1)));
+
+        const itemCell = createElement("td");
+        const itemSelect = createElement("select");
+        itemSelect.setAttribute("aria-label", "Item type for slot " + (slot + 1));
+        if (!isEmpty && !isStandardItem) {
+          const storedOption = createElement("option", "", "Stored special or unknown type (" + code + ")");
+          storedOption.value = storedOptionValue;
+          storedOption.disabled = true;
+          itemSelect.appendChild(storedOption);
+        }
+
+        const standardOptions = createElement("optgroup");
+        standardOptions.label = "Standard items";
+        ITEM_NAMES.forEach(function (name, itemId) {
+          const option = createElement("option", "", name);
+          option.value = formatHex(itemId, 2).slice(2) + " 20";
+          standardOptions.appendChild(option);
+        });
+        itemSelect.appendChild(standardOptions);
+
+        const emptyOption = createElement("option", "", "Empty slot");
+        emptyOption.value = "FF 00";
+        itemSelect.appendChild(emptyOption);
+        itemSelect.value = storedOptionValue;
+        itemCell.appendChild(itemSelect);
+        row.appendChild(itemCell);
+
+        const quantityCell = createElement("td");
+        const quantityInput = createElement("input", "editable-number-input");
+        quantityInput.type = "number";
+        quantityInput.min = "0";
+        quantityInput.max = "255";
+        quantityInput.step = "1";
+        quantityInput.value = String(quantity);
+        quantityInput.setAttribute("aria-label", "Quantity for slot " + (slot + 1));
+        quantityCell.appendChild(quantityInput);
+        row.appendChild(quantityCell);
+
+        const codeCell = createElement("td", "", code);
+        row.appendChild(codeCell);
+        dataTable.body.appendChild(row);
+
+        if (quantity > 0) {
+          occupiedSlots += 1;
+        }
+
+        itemSelect.addEventListener("change", function () {
+          if (!workingBytes) {
+            return;
+          }
+
+          if (itemSelect.value === "FF 00") {
+            const wasOccupied = view.getUint8(quantityOffset) > 0;
+            view.setUint8(codeOffset, 0xFF);
+            view.setUint8(codeOffset + 1, 0);
+            view.setUint8(quantityOffset, 0);
+            quantityInput.value = "0";
+            updateCodeDisplay(codeCell, codeOffset);
+            if (wasOccupied) {
+              occupiedSlots -= 1;
+              updateSummary();
+            }
+            status.textContent = "Emptied item slot " + (slot + 1) + ". Changes will be included in the downloaded save.";
+            return;
+          }
+
+          const itemId = Number.parseInt(itemSelect.value.slice(0, 2), 16);
+          if (!Number.isInteger(itemId) || itemId < 0 || itemId >= ITEM_NAMES.length) {
+            itemSelect.value = storedOptionValue;
+            status.textContent = "Could not set the item type for slot " + (slot + 1) + ".";
+            return;
+          }
+
+          view.setUint8(codeOffset, itemId);
+          view.setUint8(codeOffset + 1, 0x20);
+          updateCodeDisplay(codeCell, codeOffset);
+          if (view.getUint8(quantityOffset) === 0) {
+            view.setUint8(quantityOffset, 1);
+            quantityInput.value = "1";
+            occupiedSlots += 1;
+            updateSummary();
+          }
+          status.textContent = "Edited item type in slot " + (slot + 1) + ". Changes will be included in the downloaded save.";
+        });
+
+        quantityInput.addEventListener("change", function () {
+          const value = Number(quantityInput.value);
+          if (!workingBytes || quantityInput.value.trim() === "" ||
+              !Number.isSafeInteger(value) || value < 0 || value > 0xFF) {
+            quantityInput.value = String(view.getUint8(quantityOffset));
+            status.textContent = "Enter a quantity from 0 to 255 for item slot " + (slot + 1) + ".";
+            return;
+          }
+
+          if (value > 0 && itemSelect.value === "FF 00") {
+            quantityInput.value = String(view.getUint8(quantityOffset));
+            status.textContent = "Choose an item type before setting a positive quantity for slot " + (slot + 1) + ".";
+            return;
+          }
+
+          const wasOccupied = view.getUint8(quantityOffset) > 0;
+          view.setUint8(quantityOffset, value);
+          if (value === 0) {
+            view.setUint8(codeOffset, 0xFF);
+            view.setUint8(codeOffset + 1, 0);
+            itemSelect.value = "FF 00";
+            updateCodeDisplay(codeCell, codeOffset);
+          }
+          if (wasOccupied !== (value > 0)) {
+            occupiedSlots += value > 0 ? 1 : -1;
+            updateSummary();
+          }
+          quantityInput.value = String(value);
+          status.textContent = "Edited quantity in item slot " + (slot + 1) + ". Changes will be included in the downloaded save.";
+        });
       }
 
-      const disclosure = createElement("div", "data-disclosure");
-      disclosure.appendChild(createElement("div", "data-disclosure-heading", items.length + " occupied of 112 item slots"));
-      const content = createElement("div", "disclosure-content");
-      const dataTable = createReadOnlyTable(["Slot", "Item", "Quantity", "Code"]);
-      items.forEach(function (item) {
-        appendReadOnlyRow(dataTable.body, [
-          String(item.slot),
-          item.name,
-          formatNumber(item.quantity),
-          item.code
-        ]);
-      });
+      updateSummary();
       content.appendChild(dataTable.table);
+      disclosure.appendChild(summary);
       disclosure.appendChild(content);
       container.appendChild(disclosure);
     }
@@ -1514,7 +1655,7 @@
         loadedFile = file;
         renderSave(bytes);
         downloadButton.disabled = false;
-        status.textContent = "Loaded " + file.name + ". Inventory and equipment are read-only; edit key items, primers, character values, or abilities, then download to save your changes.";
+        status.textContent = "Loaded " + file.name + ". Edit inventory, key items, primers, character values, or abilities, then download to save your changes. Equipment remains read-only.";
       } catch (error) {
         if (fileInput.files[0] !== file) {
           return;
