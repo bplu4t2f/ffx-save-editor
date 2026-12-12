@@ -416,7 +416,7 @@
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
     <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
       <h2 id="save-data-heading">Loaded save data</h2>
-      <p class="read-only-note">Item inventory and quantities, Monster Arena capture counts, key items, Al Bhed Primers, character numeric values, and abilities are editable. Equipment is read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <p class="read-only-note">Save overview values, item inventory and quantities, Monster Arena capture counts, key items, Al Bhed Primers, character numeric values, and abilities are editable. Equipment is read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
       <section class="data-section" aria-labelledby="overview-heading">
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
@@ -995,6 +995,8 @@
       addEditableMetric(overview, "Battles fought", view, 0x3D54, 4);
       addEditableMetric(overview, "Gil", view, 0x3D88, 4);
       addEditableMetric(overview, "Tidus overdrive count", view, 0x3DEC, 4);
+      addEditableMetric(overview, "Lightning dodges", view, 0x043E, 2);
+      addEditableMetric(overview, "Consecutive lightning dodges", view, 0x0440, 2);
       addEditableMetric(overview, "Yojimbo compatibility", view, 0x3DE4, 1);
       addSelectMetric(overview, "Yojimbo compatibility mode", view, 0x3DE8, YOJIMBO_COMPATIBILITY_MODES);
     }
@@ -1452,9 +1454,11 @@
       input.className = "editable-number-input";
       const maximum = maximumOverride !== undefined
         ? maximumOverride
-        : (width === 4 ? 0x7FFFFFFF : 0xFF);
+        : (width === 4 ? 0x7FFFFFFF : width === 2 ? 0xFFFF : 0xFF);
       const readValue = function () {
-        return width === 4 ? view.getInt32(offset, true) : view.getUint8(offset);
+        return width === 4
+          ? view.getInt32(offset, true)
+          : width === 2 ? view.getUint16(offset, true) : view.getUint8(offset);
       };
 
       input.type = "number";
@@ -1473,6 +1477,8 @@
 
         if (width === 4) {
           view.setInt32(offset, value, true);
+        } else if (width === 2) {
+          view.setUint16(offset, value, true);
         } else {
           view.setUint8(offset, value);
         }
@@ -1683,7 +1689,7 @@
         loadedFile = file;
         renderSave(bytes);
         downloadButton.disabled = false;
-        status.textContent = "Loaded " + file.name + ". Edit inventory, monster captures, key items, primers, character values, or abilities, then download to save your changes. Equipment remains read-only.";
+        status.textContent = "Loaded " + file.name + ". Edit save overview values, inventory, monster captures, key items, primers, character values, or abilities, then download to save your changes. Equipment remains read-only.";
       } catch (error) {
         if (fileInput.files[0] !== file) {
           return;

@@ -42,6 +42,9 @@ Multi-byte integers are little-endian. Unless noted, widths are bytes.
 | `0x3DEC` | 4 | Tidus overdrive count |
 | `0x3DE4` | 1 | Yojimbo compatibility |
 | `0x3DE8` | 1 | Yojimbo compatibility mode; stored values 0, 1, and 2 display as modes 1, 2, and 3 in FFXED |
+| `0x043C` | 2 | FFXED labels this "Total Struck Towards" in the Lightning Bolt Dodging panel; exact meaning is unclear |
+| `0x043E` | 2 | Total lightning dodges |
+| `0x0440` | 2 | Consecutive lightning dodges |
 
 ### Characters and aeons
 
