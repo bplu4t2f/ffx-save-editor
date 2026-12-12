@@ -295,10 +295,15 @@
     }
 
     .data-disclosure summary,
+    .data-disclosure-heading,
     .equipment-owner summary {
       padding: 0.8rem;
-      cursor: pointer;
       font-weight: 600;
+    }
+
+    .data-disclosure summary,
+    .equipment-owner summary {
+      cursor: pointer;
     }
 
     .equipment-accordion > summary,
@@ -392,10 +397,12 @@
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
       </section>
-      <section class="data-section" aria-labelledby="inventory-heading">
-        <h3 id="inventory-heading">Item inventory</h3>
-        <div id="inventory"></div>
-      </section>
+      <details class="data-section section-accordion" aria-labelledby="inventory-heading">
+        <summary><span id="inventory-heading">Item inventory</span></summary>
+        <div class="section-accordion-content">
+          <div id="inventory"></div>
+        </div>
+      </details>
       <details class="data-section equipment-accordion" aria-labelledby="equipment-heading">
         <summary><span id="equipment-heading">Equipment</span></summary>
         <div id="equipment"></div>
@@ -418,12 +425,18 @@
           <ul id="primers" class="flag-list"></ul>
         </div>
       </details>
-      <section class="data-section" aria-labelledby="characters-heading">
-        <h3 id="party-characters-heading">Characters</h3>
-        <div id="characters"></div>
-        <h3 id="aeons-heading">Aeons</h3>
-        <div id="aeons"></div>
-      </section>
+      <details class="data-section section-accordion" aria-labelledby="characters-heading">
+        <summary><span id="characters-heading">Characters</span></summary>
+        <div class="section-accordion-content">
+          <div id="characters"></div>
+        </div>
+      </details>
+      <details class="data-section section-accordion" aria-labelledby="aeons-heading">
+        <summary><span id="aeons-heading">Aeons</span></summary>
+        <div class="section-accordion-content">
+          <div id="aeons"></div>
+        </div>
+      </details>
     </section>
   </main>
   <script>
@@ -1031,8 +1044,8 @@
         items.push({ slot: slot + 1, name: name, quantity: quantity, code: code });
       }
 
-      const disclosure = createElement("details", "data-disclosure");
-      disclosure.appendChild(createElement("summary", "", items.length + " occupied of 112 item slots"));
+      const disclosure = createElement("div", "data-disclosure");
+      disclosure.appendChild(createElement("div", "data-disclosure-heading", items.length + " occupied of 112 item slots"));
       const content = createElement("div", "disclosure-content");
       const dataTable = createReadOnlyTable(["Slot", "Item", "Quantity", "Code"]);
       items.forEach(function (item) {
