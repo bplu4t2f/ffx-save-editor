@@ -287,7 +287,8 @@
     }
 
     .data-disclosure,
-    .equipment-owner {
+    .equipment-owner,
+    .section-accordion {
       margin-top: 0.65rem;
       border: 1px solid #344957;
       border-radius: 0.4rem;
@@ -295,10 +296,24 @@
     }
 
     .data-disclosure summary,
-    .equipment-owner summary {
+    .equipment-owner summary,
+    .section-accordion summary {
       padding: 0.8rem;
       cursor: pointer;
       font-weight: 600;
+    }
+
+    .section-accordion summary {
+      font-weight: 400;
+    }
+
+    .section-accordion > :not(summary) {
+      margin-right: 0.8rem;
+      margin-left: 0.8rem;
+    }
+
+    .section-accordion > :last-child {
+      margin-bottom: 0.8rem;
     }
 
     .disclosure-content {
@@ -370,18 +385,31 @@
       <section class="data-section" aria-labelledby="inventory-heading">
         <h3 id="inventory-heading">Item inventory</h3>
         <div id="inventory"></div>
+      </section>
+      <section class="data-section" aria-labelledby="equipment-heading">
         <h3 id="equipment-heading">Equipment</h3>
         <div id="equipment"></div>
       </section>
       <section class="data-section" aria-labelledby="affection-heading">
         <h3 id="affection-heading">Character affection</h3>
-        <div id="affection"></div>
+        <details class="section-accordion">
+          <summary>Show affection values</summary>
+          <div id="affection"></div>
+        </details>
       </section>
       <section class="data-section" aria-labelledby="key-items-heading">
         <h3 id="key-items-heading">Key items</h3>
-        <ul id="key-items" class="flag-list"></ul>
-        <h3>Al Bhed Primers</h3>
-        <ul id="primers" class="flag-list"></ul>
+        <details class="section-accordion">
+          <summary>Show key items</summary>
+          <ul id="key-items" class="flag-list"></ul>
+        </details>
+      </section>
+      <section class="data-section" aria-labelledby="primers-heading">
+        <h3 id="primers-heading">Al Bhed Primers</h3>
+        <details class="section-accordion">
+          <summary>Show Al Bhed Primers</summary>
+          <ul id="primers" class="flag-list"></ul>
+        </details>
       </section>
       <section class="data-section" aria-labelledby="characters-heading">
         <h3 id="party-characters-heading">Characters</h3>
