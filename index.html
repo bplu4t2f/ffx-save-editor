@@ -122,7 +122,7 @@
       gap: 0.25rem;
     }
 
-    .editable-metric input[type="number"] {
+    .editable-number-input {
       width: 100%;
       min-width: 0;
       padding: 0.1rem 0;
@@ -135,19 +135,19 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .editable-metric input[type="number"]:hover {
+    .editable-number-input:hover {
       border-bottom-color: #7893a1;
     }
 
-    .editable-metric input[type="number"]:focus {
+    .editable-number-input:focus {
       border-bottom-color: #a7d5e7;
       outline: 2px solid #a7d5e7;
       outline-offset: 2px;
       background: #101923;
     }
 
-    .editable-metric input[type="number"]::-webkit-inner-spin-button,
-    .editable-metric input[type="number"]::-webkit-outer-spin-button {
+    .editable-number-input::-webkit-inner-spin-button,
+    .editable-number-input::-webkit-outer-spin-button {
       opacity: 0;
     }
 
@@ -175,10 +175,10 @@
       background-color: #101923;
     }
 
-    .editable-metric input[type="number"]:hover::-webkit-inner-spin-button,
-    .editable-metric input[type="number"]:hover::-webkit-outer-spin-button,
-    .editable-metric input[type="number"]:focus::-webkit-inner-spin-button,
-    .editable-metric input[type="number"]:focus::-webkit-outer-spin-button {
+    .editable-number-input:hover::-webkit-inner-spin-button,
+    .editable-number-input:hover::-webkit-outer-spin-button,
+    .editable-number-input:focus::-webkit-inner-spin-button,
+    .editable-number-input:focus::-webkit-outer-spin-button {
       opacity: 0.65;
     }
 
@@ -198,6 +198,12 @@
     .data-table th {
       color: #bdcbd3;
       font-weight: 600;
+    }
+
+    .data-table .editable-number-input {
+      width: 7rem;
+      max-width: 100%;
+      text-align: right;
     }
 
     .flag-list {
@@ -398,6 +404,11 @@
       { value: 21, label: "Unknown [1] (21)" },
       { value: 22, label: "Unknown : (22)" }
     ];
+    const YOJIMBO_COMPATIBILITY_MODES = [
+      { value: 0, label: "1" },
+      { value: 1, label: "2" },
+      { value: 2, label: "3" }
+    ];
     const ABILITY_NAMES = [
       "Attack", "Item", "Switch", "Escape", "Weapon", "Armor", "Delay Attack", "Delay Buster",
       "Sleep Attack", "Silence Attack", "Dark Attack", "Zombie Attack", "Sleep Buster", "Silence Buster", "Dark Buster", "Triple Foul",
@@ -539,13 +550,12 @@
       addMetric(overview, "Room number", formatNumber(view.getUint16(0x00FA, true)) + " (" + formatHex(view.getUint16(0x00FA, true), 4) + ")");
       addMetric(overview, "Game time", formatDuration(view.getInt32(0x00FC, true)));
       addMetric(overview, "Storyline progress", formatNumber(view.getUint16(0x0C2C, true)));
-      const oakaGil = view.getFloat32(0x0C60, true);
-      addMetric(overview, "Gil donated to O'aka", Number.isFinite(oakaGil) ? oakaGil.toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(oakaGil));
-      addMetric(overview, "Battles fought", formatNumber(view.getInt32(0x3D54, true)));
-      addMetric(overview, "Gil", formatNumber(view.getInt32(0x3D88, true)));
-      addMetric(overview, "Tidus overdrive count", formatNumber(view.getInt32(0x3DEC, true)));
-      addMetric(overview, "Yojimbo compatibility", formatNumber(view.getUint8(0x3DE4)));
-      addMetric(overview, "Yojimbo compatibility mode", formatNumber(view.getUint8(0x3DE8)));
+      addEditableFloatMetric(overview, "Gil donated to O'aka", view, 0x0C60);
+      addEditableMetric(overview, "Battles fought", view, 0x3D54, 4);
+      addEditableMetric(overview, "Gil", view, 0x3D88, 4);
+      addEditableMetric(overview, "Tidus overdrive count", view, 0x3DEC, 4);
+      addEditableMetric(overview, "Yojimbo compatibility", view, 0x3DE4, 1);
+      addSelectMetric(overview, "Yojimbo compatibility mode", view, 0x3DE8, YOJIMBO_COMPATIBILITY_MODES);
     }
 
     function renderAffection(view) {
@@ -563,7 +573,9 @@
       AFFECTION_NAMES.forEach(function (name, index) {
         const row = createElement("tr");
         row.appendChild(createElement("th", "", name));
-        row.appendChild(createElement("td", "", formatNumber(view.getInt32(0x006C + 4 * index, true))));
+        const valueCell = createElement("td");
+        valueCell.appendChild(createEditableIntegerInput(view, "Affection", 0x006C + 4 * index, 4, name));
+        row.appendChild(valueCell);
         body.appendChild(row);
       });
       table.appendChild(body);
@@ -700,11 +712,9 @@
       return count;
     }
 
-    function addEditableMetric(container, label, view, offset, width, characterName, suffix, onChange) {
-      const metric = createElement("div", "metric editable-metric");
-      metric.appendChild(createElement("dt", "", label));
-      const definition = createElement("dd");
+    function createEditableIntegerInput(view, label, offset, width, subject, onChange) {
       const input = createElement("input");
+      input.className = "editable-number-input";
       const maximum = width === 4 ? 0x7FFFFFFF : 0xFF;
       const readValue = function () {
         return width === 4 ? view.getInt32(offset, true) : view.getUint8(offset);
@@ -715,12 +725,12 @@
       input.max = String(maximum);
       input.step = "1";
       input.value = String(readValue());
-      input.setAttribute("aria-label", label + " for " + characterName);
+      input.setAttribute("aria-label", subject ? label + " for " + subject : label);
       input.addEventListener("change", function () {
         const value = Number(input.value);
-        if (!workingBytes || !input.value || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
+        if (!workingBytes || input.value.trim() === "" || !Number.isSafeInteger(value) || value < 0 || value > maximum) {
           input.value = String(readValue());
-          status.textContent = "Invalid value for " + label + "; restored the previous value.";
+          status.textContent = "Invalid value for " + label + (subject ? " for " + subject : "") + "; restored the previous value.";
           return;
         }
 
@@ -732,8 +742,16 @@
         if (onChange) {
           onChange();
         }
-        status.textContent = "Edited " + characterName + " " + label + ". Changes will be included in the downloaded save.";
+        status.textContent = "Edited " + (subject ? subject + " " : "") + label + ". Changes will be included in the downloaded save.";
       });
+      return input;
+    }
+
+    function addEditableMetric(container, label, view, offset, width, characterName, suffix, onChange) {
+      const metric = createElement("div", "metric editable-metric");
+      metric.appendChild(createElement("dt", "", label));
+      const definition = createElement("dd");
+      const input = createEditableIntegerInput(view, label, offset, width, characterName, onChange);
       definition.appendChild(input);
       if (suffix) {
         definition.appendChild(document.createTextNode(suffix));
@@ -742,14 +760,50 @@
       container.appendChild(metric);
     }
 
-    function addOverdriveModeMetric(container, view, offset, characterName) {
+    function addEditableFloatMetric(container, label, view, offset) {
       const metric = createElement("div", "metric editable-metric");
-      metric.appendChild(createElement("dt", "", "Overdrive mode"));
+      metric.appendChild(createElement("dt", "", label));
+      const definition = createElement("dd");
+      const input = createElement("input", "editable-number-input");
+      const readValue = function () {
+        return view.getFloat32(offset, true);
+      };
+      const initialValue = readValue();
+
+      input.type = Number.isFinite(initialValue) ? "number" : "text";
+      input.min = "0";
+      input.step = "any";
+      input.value = String(initialValue);
+      if (input.type === "text") {
+        input.inputMode = "decimal";
+      }
+      input.setAttribute("aria-label", label);
+      input.addEventListener("change", function () {
+        const value = Number(input.value);
+        const storedValue = Math.fround(value);
+        if (!workingBytes || input.value.trim() === "" || !Number.isFinite(value) || value < 0 || !Number.isFinite(storedValue)) {
+          input.value = String(readValue());
+          status.textContent = "Invalid value for " + label + "; restored the previous value.";
+          return;
+        }
+
+        view.setFloat32(offset, storedValue, true);
+        input.value = String(storedValue);
+        status.textContent = "Edited " + label + ". Changes will be included in the downloaded save.";
+      });
+      definition.appendChild(input);
+      metric.appendChild(definition);
+      container.appendChild(metric);
+    }
+
+    function addSelectMetric(container, label, view, offset, options, subject) {
+      const metric = createElement("div", "metric editable-metric");
+      metric.appendChild(createElement("dt", "", label));
       const definition = createElement("dd");
       const select = createElement("select");
       const storedValue = view.getUint8(offset);
-      const isDocumented = OVERDRIVE_MODES.some(function (mode) {
-        return mode.value === storedValue;
+      const isDocumented = options.some(function (option) {
+        return option.value === storedValue;
       });
 
       if (!isDocumented) {
@@ -759,27 +813,31 @@
         select.appendChild(unknownOption);
       }
 
-      OVERDRIVE_MODES.forEach(function (mode) {
-        const option = createElement("option", "", mode.label);
-        option.value = String(mode.value);
+      options.forEach(function (optionData) {
+        const option = createElement("option", "", optionData.label);
+        option.value = String(optionData.value);
         select.appendChild(option);
       });
       select.value = String(storedValue);
-      select.setAttribute("aria-label", "Overdrive mode for " + characterName);
+      select.setAttribute("aria-label", subject ? label + " for " + subject : label);
       select.addEventListener("change", function () {
         const value = Number(select.value);
-        if (!workingBytes || !OVERDRIVE_MODES.some(function (mode) { return mode.value === value; })) {
+        if (!workingBytes || !options.some(function (option) { return option.value === value; })) {
           select.value = String(view.getUint8(offset));
-          status.textContent = "Could not set the overdrive mode for " + characterName + ".";
+          status.textContent = "Could not set " + label + (subject ? " for " + subject : "") + ".";
           return;
         }
 
         view.setUint8(offset, value);
-        status.textContent = "Edited " + characterName + " overdrive mode. Changes will be included in the downloaded save.";
+        status.textContent = "Edited " + (subject ? subject + " " : "") + label + ". Changes will be included in the downloaded save.";
       });
       definition.appendChild(select);
       metric.appendChild(definition);
       container.appendChild(metric);
+    }
+
+    function addOverdriveModeMetric(container, view, offset, characterName) {
+      addSelectMetric(container, "Overdrive mode", view, offset, OVERDRIVE_MODES, characterName);
     }
 
     function renderCharacter(view, index) {
