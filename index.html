@@ -1266,35 +1266,39 @@
       const container = document.getElementById("equipment");
       container.textContent = "";
       const entries = [];
+      let occupiedRecords = 0;
       for (let record = 0; record < 200; record += 1) {
         const recordOffset = 0x44DC + 0x16 * record;
-        if ((view.getUint8(recordOffset + 2) & 1) === 0) {
-          continue;
+        const isOccupied = (view.getUint8(recordOffset + 2) & 1) !== 0;
+        if (!isOccupied) {
+          entries.push({
+            record: record + 1,
+            name: "Empty",
+            type: "-",
+            equippedBy: "-",
+            capacity: "-",
+            abilities: "-"
+          });
+        } else {
+          const owner = view.getUint8(recordOffset + 4);
+          const type = view.getUint8(recordOffset + 5);
+          const equippedOn = view.getUint8(recordOffset + 6);
+          const typeName = type === 0 ? "Weapon" : type === 1 ? "Armor" : "Unknown (" + type + ")";
+          const equippedBy = equippedOn === 0xFF
+            ? "Not equipped"
+            : equippedOn < CHARACTER_NAMES.length
+              ? CHARACTER_NAMES[equippedOn]
+              : "Unknown character (" + equippedOn + ")";
+          entries.push({
+            record: record + 1,
+            name: equipmentDisplayName(view, recordOffset, owner, type),
+            type: typeName,
+            equippedBy: equippedBy,
+            capacity: view.getUint8(recordOffset + 0x0B),
+            abilities: equipmentAbilityNames(view, recordOffset)
+          });
+          occupiedRecords += 1;
         }
-
-        const owner = view.getUint8(recordOffset + 4);
-        const type = view.getUint8(recordOffset + 5);
-        const equippedOn = view.getUint8(recordOffset + 6);
-        const typeName = type === 0 ? "Weapon" : type === 1 ? "Armor" : "Unknown (" + type + ")";
-        const equippedBy = equippedOn === 0xFF
-          ? "Not equipped"
-          : equippedOn < CHARACTER_NAMES.length
-            ? CHARACTER_NAMES[equippedOn]
-            : "Unknown character (" + equippedOn + ")";
-        const entry = {
-          record: record + 1,
-          name: equipmentDisplayName(view, recordOffset, owner, type),
-          type: typeName,
-          equippedBy: equippedBy,
-          capacity: view.getUint8(recordOffset + 0x0B),
-          abilities: equipmentAbilityNames(view, recordOffset)
-        };
-        entries.push(entry);
-      }
-
-      if (entries.length === 0) {
-        container.appendChild(createElement("p", "muted", "No occupied equipment records."));
-        return;
       }
 
       const dataTable = createReadOnlyTable(
@@ -1312,7 +1316,7 @@
         ]);
       });
       const disclosure = createElement("div", "data-disclosure");
-      disclosure.appendChild(createElement("div", "data-disclosure-heading", entries.length + " occupied of 200 equipment records"));
+      disclosure.appendChild(createElement("div", "data-disclosure-heading", occupiedRecords + " occupied of 200 equipment records"));
       const content = createElement("div", "disclosure-content table-scroll");
       content.appendChild(dataTable.table);
       disclosure.appendChild(content);
