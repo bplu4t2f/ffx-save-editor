@@ -353,6 +353,10 @@
       min-width: 48rem;
     }
 
+    .monster-captures-table .editable-number-input {
+      width: 5rem;
+    }
+
     .equipment-accordion > summary {
       cursor: pointer;
       font-size: 1.17em;
@@ -412,7 +416,7 @@
     <p id="status" role="status" aria-live="polite">Choose a save file to begin.</p>
     <section id="save-data" class="save-data" aria-labelledby="save-data-heading" hidden>
       <h2 id="save-data-heading">Loaded save data</h2>
-      <p class="read-only-note">Item inventory and quantities, key items, Al Bhed Primers, character numeric values, and abilities are editable. Equipment is read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
+      <p class="read-only-note">Item inventory and quantities, Monster Arena capture counts, key items, Al Bhed Primers, character numeric values, and abilities are editable. Equipment is read-only. Sphere-grid data is not displayed yet. Other displayed data is read-only. Character name bytes are shown as hex because text decoding is not implemented.</p>
       <section class="data-section" aria-labelledby="overview-heading">
         <h3 id="overview-heading">Save overview</h3>
         <dl id="overview" class="metric-grid"></dl>
@@ -420,6 +424,13 @@
       <details class="data-section section-accordion" aria-labelledby="inventory-heading">
         <summary><span id="inventory-heading">Item inventory</span></summary>
         <div id="inventory"></div>
+      </details>
+      <details class="data-section section-accordion" aria-labelledby="monster-captures-heading">
+        <summary><span id="monster-captures-heading">Monster Arena Captures</span></summary>
+        <div class="section-accordion-content">
+          <p class="muted">Monster names are not mapped yet; entries are shown in save-file order.</p>
+          <div id="monster-captures"></div>
+        </div>
       </details>
       <details class="data-section equipment-accordion" aria-labelledby="equipment-heading">
         <summary><span id="equipment-heading">Equipment</span></summary>
@@ -463,6 +474,9 @@
     const CHECKSUM_OFFSET_B = 0x64F4;
     const CHARACTER_RECORD_SIZE = 0x94;
     const AEON_START_INDEX = 8;
+    const MONSTER_CAPTURE_COUNT_OFFSET = 0x424C;
+    const MONSTER_CAPTURE_COUNT = 104;
+    const MONSTER_CAPTURE_MAX = 10;
     const CHARACTER_NAMES = [
       "Tidus", "Yuna", "Auron", "Kimahri", "Wakka", "Lulu", "Rikku",
       "Seymour", "Valefor", "Ifrit", "Ixion", "Shiva", "Bahamut", "Anima",
@@ -1038,6 +1052,34 @@
       body.appendChild(row);
     }
 
+    function renderMonsterCaptures(view) {
+      const container = document.getElementById("monster-captures");
+      container.textContent = "";
+      const dataTable = createReadOnlyTable(["Monster", "Captured count"], "monster-captures-table");
+
+      for (let index = 0; index < MONSTER_CAPTURE_COUNT; index += 1) {
+        const monsterName = "Monster " + (index + 1);
+        const row = createElement("tr");
+        row.appendChild(createElement("td", "", monsterName));
+        const countCell = createElement("td");
+        countCell.appendChild(createEditableIntegerInput(
+          view,
+          "Captured count",
+          MONSTER_CAPTURE_COUNT_OFFSET + index,
+          1,
+          monsterName,
+          undefined,
+          MONSTER_CAPTURE_MAX
+        ));
+        row.appendChild(countCell);
+        dataTable.body.appendChild(row);
+      }
+
+      const tableScroll = createElement("div", "table-scroll");
+      tableScroll.appendChild(dataTable.table);
+      container.appendChild(tableScroll);
+    }
+
     function renderInventory(view) {
       const container = document.getElementById("inventory");
       container.textContent = "";
@@ -1405,10 +1447,12 @@
       return count;
     }
 
-    function createEditableIntegerInput(view, label, offset, width, subject, onChange) {
+    function createEditableIntegerInput(view, label, offset, width, subject, onChange, maximumOverride) {
       const input = createElement("input");
       input.className = "editable-number-input";
-      const maximum = width === 4 ? 0x7FFFFFFF : 0xFF;
+      const maximum = maximumOverride !== undefined
+        ? maximumOverride
+        : (width === 4 ? 0x7FFFFFFF : 0xFF);
       const readValue = function () {
         return width === 4 ? view.getInt32(offset, true) : view.getUint8(offset);
       };
@@ -1596,6 +1640,7 @@
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       renderOverview(view);
       renderInventory(view);
+      renderMonsterCaptures(view);
       renderEquipment(view);
       renderAffection(view);
       renderFlagList("key-items", KEY_ITEMS, view);
@@ -1638,7 +1683,7 @@
         loadedFile = file;
         renderSave(bytes);
         downloadButton.disabled = false;
-        status.textContent = "Loaded " + file.name + ". Edit inventory, key items, primers, character values, or abilities, then download to save your changes. Equipment remains read-only.";
+        status.textContent = "Loaded " + file.name + ". Edit inventory, monster captures, key items, primers, character values, or abilities, then download to save your changes. Equipment remains read-only.";
       } catch (error) {
         if (fileInput.files[0] !== file) {
           return;
